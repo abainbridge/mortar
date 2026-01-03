@@ -116,7 +116,7 @@ static ast_node_t *parse_primary(void) {
             rv = parse_func_call(&ident_token);
         }
         else {
-            if (!lscope_get(&ident_token.lexeme))
+            if (!lscope_get_variable(&ident_token.lexeme))
                 return report_error("Unknown identifier ", &ident_token);
             rv = create_ast_node(NODE_IDENTIFIER);
             rv->identifier.name = ident_token.lexeme;
@@ -291,7 +291,7 @@ static ast_node_t *parse_variable_declaration(object_type_t *obj_type /* can be 
         is_array = true;
     }
 
-    if (lscope_get(&current_token.lexeme))
+    if (lscope_get_variable(&current_token.lexeme))
         return report_error("Duplicate declaration of variable ", &current_token);
 
     node = create_ast_node(NODE_VARIABLE_DECLARATION);
@@ -300,7 +300,7 @@ static ast_node_t *parse_variable_declaration(object_type_t *obj_type /* can be 
     node->var_decl.identifier_name = current_token.lexeme;
 
     // Store the variable and type
-    lscope_add(&current_token.lexeme, &node->var_decl.type_info);
+    lscope_add_variable(&current_token.lexeme, &node->var_decl.type_info);
 
     if (!tokenizer_next_token())
         goto error;

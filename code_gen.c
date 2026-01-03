@@ -32,7 +32,7 @@ static void gen_assignment(ast_node_t *node) {
     unsigned offset = sframe_get_variable_offset(&left->identifier.name);
 
     // Get type of LHS
-    derived_type_t *type = lscope_get(&left->identifier.name);
+    derived_type_t *type = lscope_get_variable(&left->identifier.name);
     assert(type);
 
     // Copy RAX or AL to that address on the stack.
@@ -61,7 +61,7 @@ static void gen_binary_op(ast_node_t *node) {
 
 // This function is only used to read from an identifier.
 static void gen_identifier(ast_node_t *node) {
-    derived_type_t *type = lscope_get(&node->identifier.name);
+    derived_type_t *type = lscope_get_variable(&node->identifier.name);
     assert(type);
     unsigned offset = sframe_get_variable_offset(&node->identifier.name);
     if (type->object_type.num_bytes == 1)
