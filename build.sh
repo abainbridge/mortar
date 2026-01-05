@@ -22,5 +22,6 @@ if [ ! -d obj ]; then
 fi
 
 for i in $srcs; do
-    gcc $i -c -o $i.obj
+    echo $i
+    gcc $i -c -o obj/$i.o
 done
