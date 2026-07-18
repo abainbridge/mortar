@@ -80,7 +80,9 @@ typedef struct _ast_node_t {
         } while_loop;
     };
 
-    // You could add line/column info here for error reporting
+    Token const *token; // The token that is most closely associated with this
+                        // node. Used for reporting source location in error
+                        // messages.
 } ast_node_t;
 
 

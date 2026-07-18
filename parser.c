@@ -31,8 +31,7 @@ static ast_node_t *parse_compound_statement(void);
 // Doing this requires the call stack of parser to unwind, with each function
 // propagating the error state to its caller.
 // 
-// Annoyingly the tokenizer reports errors too. So there's a lot of error
-// checking to do.
+// The tokenizer reports errors too. So there's a lot of error checking to do.
 // 
 // The rules for writing a parser function are:
 // 1. Every time you call another parse function or get next token, check for error.
@@ -53,9 +52,10 @@ static void *report_error(char const *msg, Token const *bad_token) {
     return NULL;
 }
 
-static ast_node_t *create_ast_node(ast_node_type_t type) {
+static ast_node_t *create_ast_node(ast_node_type_t type, Token const *token) {
     ast_node_t *node = calloc(1, sizeof(ast_node_t));
     node->type = type;
+    node->token = token;
     return node;
 }
 
@@ -70,7 +70,7 @@ static ast_node_t *parse_func_call(Token const *name) {
     if (strview_cmp_cstr(&name->lexeme, "puts")) {
         if (!tokenizer_next_token()) goto error;
 
-        rv = create_ast_node(NODE_FUNCTION_CALL);
+        rv = create_ast_node(NODE_FUNCTION_CALL, name);
         rv->func_call.func_name = name->lexeme;
         while (current_token.type != TOKEN_RPAREN) {
             ast_node_t *expr = parse_expression();
@@ -118,7 +118,7 @@ static ast_node_t *parse_primary(void) {
         else {
             if (!lscope_get_variable(&ident_token.lexeme))
                 return report_error("Unknown identifier ", &ident_token);
-            rv = create_ast_node(NODE_IDENTIFIER);
+            rv = create_ast_node(NODE_IDENTIFIER, &ident_token);
             rv->identifier.name = ident_token.lexeme;
         }
 //         if (!lookup_identifier()) {
@@ -126,7 +126,7 @@ static ast_node_t *parse_primary(void) {
 //         }
     }
     else if (current_token.type == TOKEN_NUMBER) {
-        rv = create_ast_node(NODE_NUMBER);
+        rv = create_ast_node(NODE_NUMBER, &current_token);
         if (!strview_to_int(&current_token.lexeme, &rv->number.int_value)) {
             report_error("Expected number. Got ", &current_token);
             goto error;
@@ -134,7 +134,7 @@ static ast_node_t *parse_primary(void) {
         if (!tokenizer_next_token()) goto error;
     }
     else if (current_token.type == TOKEN_STRING) {
-        rv = create_ast_node(NODE_STRING_LITERAL);
+        rv = create_ast_node(NODE_STRING_LITERAL, &current_token);
         rv->string_literal.val = current_token.lexeme;
         if (!tokenizer_next_token()) goto error;
     }
@@ -153,7 +153,7 @@ static ast_node_t *parse_unary_expression(void) {
     ast_node_t *rv = NULL;
 
     if (current_token.type == TOKEN_EXCLAMATION || current_token.type == TOKEN_MINUS) {
-        rv = create_ast_node(NODE_UNARY_OP);
+        rv = create_ast_node(NODE_UNARY_OP, &current_token);
         rv->unary_op.operator = current_token.type;
         if (!tokenizer_next_token()) goto error;
         rv->unary_op.operand = parse_unary_expression();
@@ -177,7 +177,7 @@ static ast_node_t *parse_add_expression(void) {
     if (current_token.type == TOKEN_PLUS || current_token.type == TOKEN_MINUS) {
         ast_node_t *equals; // VS2013 insists I have to put this up here.
 
-        equals = create_ast_node(NODE_BINARY_OP);
+        equals = create_ast_node(NODE_BINARY_OP, &current_token);
         equals->binary_op.op = current_token.type;
         equals->binary_op.left = left;
 
@@ -205,7 +205,7 @@ static ast_node_t *parse_compare_expression(void) {
     if (current_token.type == TOKEN_EQUALS || current_token.type == TOKEN_NOT_EQUALS) {
         ast_node_t *equals; // VS2013 insists I have to put this up here.
 
-        equals = create_ast_node(NODE_COMPARE);
+        equals = create_ast_node(NODE_COMPARE, &current_token);
         equals->compare_op.op = current_token.type;
         equals->compare_op.left = left;
 
@@ -237,7 +237,7 @@ static ast_node_t *parse_assignment(void) {
         right = parse_assignment();
         if (!right) goto error;
 
-        assignment = create_ast_node(NODE_ASSIGNMENT);
+        assignment = create_ast_node(NODE_ASSIGNMENT, &current_token);
         assignment->assignment.left = left;
         assignment->assignment.right = right;
         return assignment;
@@ -294,7 +294,7 @@ static ast_node_t *parse_variable_declaration(object_type_t *obj_type /* can be 
     if (lscope_get_variable(&current_token.lexeme))
         return report_error("Duplicate declaration of variable ", &current_token);
 
-    node = create_ast_node(NODE_VARIABLE_DECLARATION);
+    node = create_ast_node(NODE_VARIABLE_DECLARATION, &current_token);
     node->var_decl.type_info.object_type = *obj_type;
     node->var_decl.type_info.is_array = is_array;
     node->var_decl.identifier_name = current_token.lexeme;
@@ -323,7 +323,7 @@ error:
 static ast_node_t *parse_while_stmt(void) {
     assert(current_token.type == TOKEN_WHILE);
 
-    ast_node_t *node = create_ast_node(NODE_WHILE);
+    ast_node_t *node = create_ast_node(NODE_WHILE, &current_token);
     if (!tokenizer_next_token()) goto error;
 
     if (current_token.type != TOKEN_LPAREN) {
@@ -365,7 +365,7 @@ static ast_node_t *parse_compound_statement(void) {
 
     if (!tokenizer_next_token()) return NULL;
 
-    compound_stmt = create_ast_node(NODE_BLOCK);
+    compound_stmt = create_ast_node(NODE_BLOCK, &current_token);
     while (current_token.type != TOKEN_RBRACE) {
         ast_node_t *node = NULL;
 
