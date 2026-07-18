@@ -98,7 +98,7 @@ static void gen_function_call(ast_node_t *node) {
         gen_node(node->func_call.parameters.data[i]);
         // todo
         // Get parameters from the stack and into registers RCX, RDX, R8, R9.
-//         asm_emit_mov_reg_reg(dst_reg, REG_RAX);
+        asm_emit_mov_reg_reg(dst_reg, REG_RAX);
         dst_reg++;
     }
 
