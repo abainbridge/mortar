@@ -51,19 +51,20 @@ end:
 }
 
 int main() {
-    run_test("{ a = 1; }", false);
+//    run_test("{ a = 1; }", false);
 //    run_test("{ u8 a; a == a = 1; }", false);
-     run_test(
-         "{\n"
-         "   u64 a; a = 1; u64 b; b = 1; u64 c;\n"
-         "   while (a != 1134903170) {\n"
-         "       puts(\"hello\");\n"
-         "       c = a + b;\n"
-         "       a = b;\n"
-         "       b = c;\n"
-         "   }\n"
-         "}",
-         true);
+
+//       run_test(
+//          "{\n"
+//          "   u64 a; a = 1; u64 b; b = 1; u64 c;\n"
+//          "   while (a != 1134903170) {\n"
+//          "       puts(\"hello\");\n"
+//          "       c = a + b;\n"
+//          "       a = b;\n"
+//          "       b = c;\n"
+//          "   }\n"
+//          "}",
+//          true);
 
 //     run_test(
 //         "{"
@@ -74,14 +75,16 @@ int main() {
 //         "   }"
 //         "}");
 
-//     run_test(
-//         "{"
-//         "   u64 i; i = 0;"
-//         "   while (i != 3) {"
-//         "       puts(\"Hello\");"
-//         "       i = i + 1;"
-//         "   }"
-//         "}");
+      run_test(
+        "{\n"
+        "   u64 i; i = 0;\n"
+        "   while (i != 3) {\n"
+        "       puts(\"Hello\");\n"
+        "       i = i + 1;\n"
+        "   }\n"
+        "}",
+        true);
+
 //	  run_test("puts(\"hello\");");
 
     return 0;

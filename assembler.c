@@ -137,7 +137,7 @@ void asm_emit_zero_stack_range(unsigned stack_offset, unsigned num_bytes) {
         // xor rcx, rcx
         emit_bytes((u8[]){ 0x48, 0x31, 0xc9 }, 3);
         // mov qword ptr [rbp - stack_offset], rcx
-        emit_bytes((u8[]){ 0x48, 0x89, 0x45, (i8)relative_addr }, 4);
+        emit_bytes((u8[]){ 0x48, 0x89, 0x4d, (i8)relative_addr }, 4);
         break;
     case 16:
         // pxor xmm0, xmm0
