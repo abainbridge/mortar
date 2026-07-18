@@ -32,9 +32,13 @@ static bool fits_in_s32(i64 val) {
 }
 
 void asm_init(void) {
-    g_assembler.binary = VirtualAlloc(NULL, 0x1000,
-        MEM_COMMIT | MEM_RESERVE,
-        PAGE_EXECUTE_READWRITE);
+    if (!g_assembler.binary) {
+        g_assembler.binary = VirtualAlloc(NULL, 0x1000,
+            MEM_COMMIT | MEM_RESERVE,
+            PAGE_EXECUTE_READWRITE);
+    }
+
+    g_assembler.binary_size = 0;
 }
 
 static void emit_bytes(void *bytes, unsigned num_bytes) {
