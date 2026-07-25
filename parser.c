@@ -225,25 +225,26 @@ error:
     return NULL;
 }
 
-static ast_node_t *parse_assignment(void) {
-    ast_node_t *right = NULL;
+static ast_node_t *parse_assignment(ast_node_t *left) {
+    assert(current_token.type == TOKEN_ASSIGN);
+    Token assign_token = current_token;
 
-    ast_node_t *left = parse_compare_expression();
-    if (!left) goto error;
+    ast_node_t *assignment = NULL, *right = NULL;
+    if (!tokenizer_next_token()) goto error;
+        
+    right = parse_expression();
+    if (!right) goto error;
 
-    if (current_token.type == TOKEN_ASSIGN) {
-        ast_node_t *assignment; // VS2013 insists I have to put this up here.
-        if (!tokenizer_next_token()) goto error;
-        right = parse_assignment();
-        if (!right) goto error;
-
-        assignment = create_ast_node(NODE_ASSIGNMENT, &current_token);
-        assignment->assignment.left = left;
-        assignment->assignment.right = right;
-        return assignment;
+    if (current_token.type != TOKEN_SEMICOLON) {
+        report_error("Expected semicolon. Got ", &current_token);
+        goto error;
     }
+    tokenizer_next_token();
 
-    return left;
+    assignment = create_ast_node(NODE_ASSIGNMENT, &assign_token);
+    assignment->assignment.left = left;
+    assignment->assignment.right = right;
+    return assignment;
 
 error:
     parser_free_ast(left);
@@ -252,19 +253,7 @@ error:
 }
 
 static ast_node_t *parse_expression(void) {
-    return parse_assignment();
-}
-
-static ast_node_t *parse_expr_statement(void) {
-    ast_node_t *expr = parse_expression();
-    if (!expr) return NULL;
-
-    if (current_token.type != TOKEN_SEMICOLON || !tokenizer_next_token()) {
-        parser_free_ast(expr);
-        return report_error("Expected semicolon after expression. Got ", &current_token);
-    }
-
-    return expr;
+    return parse_compare_expression();
 }
 
 static ast_node_t *parse_variable_declaration(object_type_t *obj_type /* can be NULL */) {  
@@ -331,7 +320,7 @@ static ast_node_t *parse_while_statement(void) {
         goto error;
     }
     if (!tokenizer_next_token()) goto error;
-
+    
     node->while_loop.condition_expr = parse_expression();
     if (!node->while_loop.condition_expr) goto error;
 
@@ -349,12 +338,43 @@ error:
     return NULL;
 }
 
+static bool expression_is_lvalue(ast_node_t *expr) {
+    if (expr->type != NODE_IDENTIFIER)
+        return false;
+    return true;
+}
+
 static ast_node_t *parse_statement(void) {
-    if (current_token.type == TOKEN_WHILE)
+    if (current_token.type == TOKEN_LBRACE)
+        parse_block();
+    else if (current_token.type == TOKEN_WHILE)
         return parse_while_statement();
-    else if (current_token.type == TOKEN_LPAREN)
-        return parse_block();
-    return parse_expr_statement();
+    else if (current_token.type == TOKEN_SEMICOLON)
+        return NULL;
+    else if (current_token.type == TOKEN_IDENTIFIER) {
+        object_type_t *this_type = types_get_obj_type(&current_token.lexeme);
+        if (this_type) {
+            return parse_variable_declaration(this_type);
+        }
+    }
+
+    ast_node_t *expr = parse_expression();
+    if (!expr) return NULL;
+    if (expression_is_lvalue(expr) && current_token.type == TOKEN_ASSIGN) {
+        return parse_assignment(expr);
+    }
+    else if (current_token.type == TOKEN_SEMICOLON) {
+        tokenizer_next_token();
+        return expr;
+    }
+    else {
+        report_error("Expected ; after expression. Got ", &current_token);
+        parser_free_ast(expr);
+        return NULL;
+    }
+
+    report_error("Expected assignment or expression. Got ", &current_token);
+    return NULL;
 }
 
 static ast_node_t *parse_block(void) {
@@ -367,18 +387,7 @@ static ast_node_t *parse_block(void) {
 
     block = create_ast_node(NODE_BLOCK, &current_token);
     while (current_token.type != TOKEN_RBRACE) {
-        ast_node_t *node = NULL;
-
-        object_type_t *this_type = types_get_obj_type(&current_token.lexeme);
-        if (this_type) {
-            // We've found a variable declaration.
-            node = parse_variable_declaration(this_type);
-        }
-        else {
-            // We must have a statement.
-            node = parse_statement();
-        }
-        
+        ast_node_t *node = parse_statement();
         if (!node) goto error;
 
         darray_append(&block->block.statements, node);
