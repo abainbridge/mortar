@@ -1,8 +1,10 @@
 // Own header
 #include "tokenizer.h"
 
+// This project's headers
+#include "common.h"
+
 // Standard headers
-#include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -22,7 +24,7 @@ Token current_token;
 
 
 static void next_char(void) {
-    assert (*c != '\0');
+    ASSERT(*c != '\0');
     c++;
     if (*c == '\n') {
         line++;

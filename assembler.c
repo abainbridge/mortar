@@ -5,7 +5,6 @@
 #include "common.h"
 
 // Standard headers
-#include <assert.h>
 #include <limits.h>
 #include <stdbool.h>
 #include <string.h>

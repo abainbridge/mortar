@@ -2,13 +2,13 @@
 #include "parser.h"
 
 // This project's headers
+#include "common.h"
 #include "hash_table.h"
 #include "lexical_scope.h"
 #include "tokenizer.h"
 #include "types.h"
 
 // Standard headers
-#include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -226,7 +226,7 @@ error:
 }
 
 static ast_node_t *parse_assignment(ast_node_t *left) {
-    assert(current_token.type == TOKEN_ASSIGN);
+    ASSERT(current_token.type == TOKEN_ASSIGN);
     Token assign_token = current_token;
 
     ast_node_t *assignment = NULL, *right = NULL;
@@ -310,7 +310,7 @@ error:
 }
 
 static ast_node_t *parse_while_statement(void) {
-    assert(current_token.type == TOKEN_WHILE);
+    ASSERT(current_token.type == TOKEN_WHILE);
 
     ast_node_t *node = create_ast_node(NODE_WHILE, &current_token);
     if (!tokenizer_next_token()) goto error;
@@ -549,6 +549,6 @@ void parser_print_ast_node(ast_node_t *node, int indent_level) {
 
     default:
         printf("Don't know how to print node type %d\n", node->type);
-        assert(0);
+        ASSERT(0);
     }
 }

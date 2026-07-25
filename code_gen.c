@@ -10,9 +10,7 @@
 #include "types.h"
 
 // Standard headers
-#include <assert.h>
 #include <stdio.h>
-
 
 
 // Expression evaluation is done in the most brain-dead way possible. Each
@@ -28,12 +26,12 @@ static void gen_assignment(ast_node_t *node) {
 
     // Get address of LHS
     ast_node_t *left = node->assignment.left;
-    assert(left->type == NODE_IDENTIFIER);
+    ASSERT(left->type == NODE_IDENTIFIER);
     unsigned offset = sframe_get_variable_offset(&left->identifier.name);
 
     // Get type of LHS
     derived_type_t *type = lscope_get_variable(&left->identifier.name);
-    assert(type);
+    ASSERT(type);
 
     // Copy RAX or AL to that address on the stack.
     if (type->object_type.num_bytes == 1) {
@@ -62,7 +60,7 @@ static void gen_binary_op(ast_node_t *node) {
 // This function is only used to read from an identifier.
 static void gen_identifier(ast_node_t *node) {
     derived_type_t *type = lscope_get_variable(&node->identifier.name);
-    assert(type);
+    ASSERT(type);
     unsigned offset = sframe_get_variable_offset(&node->identifier.name);
     if (type->object_type.num_bytes == 1)
         asm_emit_mov_stack_to_reg(REG_AL, offset);
@@ -89,10 +87,10 @@ static void gen_string_literal(ast_node_t *node) {
 }
 
 static void gen_function_call(ast_node_t *node) {
-    assert(node->type == NODE_FUNCTION_CALL);
+    ASSERT(node->type == NODE_FUNCTION_CALL);
 
     // Visit each child node. Each visit will result in an integer/pointer on the stack.
-    assert(node->func_call.parameters.size <= 4);
+    ASSERT(node->func_call.parameters.size <= 4);
     asm_reg_t dst_reg = REG_RCX;
     for (unsigned i = 0; i < node->func_call.parameters.size; i++) {
         gen_node(node->func_call.parameters.data[i]);
