@@ -171,6 +171,8 @@ static void gen_node(ast_node_t *node) {
     case NODE_WHILE:
         gen_while_loop(node);
         break;
+    case NODE_EMPTY:
+        break;
     default:
         printf("gen_node() unknown type\n");
         DBG_BREAK();

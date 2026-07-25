@@ -19,7 +19,8 @@ typedef enum {
     NODE_STRING_LITERAL,
     NODE_FUNCTION_CALL = 8,
     NODE_VARIABLE_DECLARATION,
-    NODE_WHILE = 10
+    NODE_WHILE = 10,
+    NODE_EMPTY
 } ast_node_type_t;
 
 typedef struct _ast_node_t {

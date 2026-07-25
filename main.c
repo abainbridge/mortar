@@ -78,7 +78,7 @@ int main() {
     run_test("{", false);
     run_test("}", false);
     run_test("{ }", true);
-//    run_test("{ ; }", true); // Currently broken because we can't handle bare semi-colons
+    run_test("{ ; }", true);
     
     // Expressions
     run_test("{ 1 }", false);
@@ -109,9 +109,10 @@ int main() {
     run_test("{ u8 a; (a + b) = 1; }", false);
 
     // While statement
-    run_test("while () {}", false);    
-    run_test("while 1 {}", false);
-//    run_test("while (1) ;", true); // // Currently broken because we can't handle bare semi-colons
+    run_test("{ while () {} }", false);
+    run_test("{ while 1 {} }", false);
+    run_test("{ u8 a; a = 0; while (a) ; }", true);
+//    run_test("{ while (0) ; }", true); // Currently broken because while loop conditional immediate is broken
 
     // Semantic analysis tests
     run_test("{ a = 1; }", false);

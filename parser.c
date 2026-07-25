@@ -14,6 +14,7 @@
 #include <string.h>
 
 
+static ast_node_t *parse_statement(void);
 static ast_node_t *parse_expression(void);
 static ast_node_t *parse_block(void);
 
@@ -56,6 +57,19 @@ static ast_node_t *create_ast_node(ast_node_type_t type, Token const *token) {
     ast_node_t *node = calloc(1, sizeof(ast_node_t));
     node->type = type;
     node->token = *token;
+    return node;
+}
+
+// The body of if, while, etc can be a statement or a block. We represent both
+// with a darray of ast_node_t for convenience. This function handles that.
+static ast_node_t *parse_statement_or_block() {
+    ast_node_t *node; // VS 2013 insists I put this here.
+
+    if (current_token.type == TOKEN_LBRACE)
+        return parse_block();
+
+    node = create_ast_node(NODE_BLOCK, &current_token);
+    darray_append(&node->block.statements, parse_statement());
     return node;
 }
 
@@ -330,7 +344,8 @@ static ast_node_t *parse_while_statement(void) {
     }
 
     if (!tokenizer_next_token()) goto error;
-    node->while_loop.block = parse_block();
+    node->while_loop.block = parse_statement_or_block();
+
     return node;
 
 error:
@@ -349,8 +364,10 @@ static ast_node_t *parse_statement(void) {
         parse_block();
     else if (current_token.type == TOKEN_WHILE)
         return parse_while_statement();
-    else if (current_token.type == TOKEN_SEMICOLON)
-        return NULL;
+    else if (current_token.type == TOKEN_SEMICOLON) {
+        tokenizer_next_token();
+        return create_ast_node(NODE_EMPTY, &current_token);
+    }
     else if (current_token.type == TOKEN_IDENTIFIER) {
         object_type_t *this_type = types_get_obj_type(&current_token.lexeme);
         if (this_type) {
@@ -545,6 +562,8 @@ void parser_print_ast_node(ast_node_t *node, int indent_level) {
         printf("WHILE LOOP:\n");
         parser_print_ast_node(node->while_loop.condition_expr, indent_level + 2);
         parser_print_ast_node(node->while_loop.block, indent_level + 2);
+        break;
+    case NODE_EMPTY:
         break;
 
     default:
