@@ -1,0 +1,74 @@
+(*
+
+Differences to C:
+    1. Arrays are always dynamically sized - growing and shrinking
+    automatically. Declaring an array is like "int[] foo;". Arrays passed to
+    functions are passed by reference (like C).
+
+    2. Assignments don't return a value. So "if (a = b)" and "a = b = c" are
+    compile errors.
+
+EBNF help:
+    [] optional
+    {} repetition, none or more
+
+*)
+
+(* High-level Program Structure *)
+program         = { variable_decl | function_decl } ;
+variable_decl   = type_spec ident [ "[" "]" ] [ "=" expression ] ";" ; (* expressions can return an array *)
+function_decl   = type_spec ident "(" [ parameter_list ] ")" block ;
+parameter_list  = parameter { "," parameter } ;
+parameter       = type_spec ident [ "[" "]" ] ; (* Arrays passed as references omit size *)
+
+(* Types *)
+type_spec       = "int" | "float" | "void" ;
+
+(* Statements & Blocks *)
+block           = "{" { statement } "}" ;
+statement       = variable_decl
+                | assignment ";"       (* e.g., a = 5; or arr[i] = 10; *)
+                | expression ";"       (* e.g., func_call(); *)
+                | block
+                | "if" "(" expression ")" statement [ "else" statement ]
+                | "while" "(" expression ")" statement
+                | "return" [ expression ] ";"
+                | ";" ;
+
+(* Need to support assignments like:
+    get_array()[2] = 123;
+  So we have to disambiguate between:
+    1. variable_decl begins with ident that is a known type_spec
+    2. assignment begins with ident that is an lvalue, followed by an =
+    3. expression begins with an ident that is a known variable or function_decl
+
+(* Isolated Assignment (No Chaining Allowed) *)
+assignment      = lvalue "=" expression ;
+
+(* L-Value: Anything that can sit on the left-hand side of an assignment *)
+lvalue          = ident [ "[" expression "]" ] ;
+
+(* Expressions & Operator Precedence *)
+expression      = logical_or ;
+logical_or      = logical_and { "||" logical_and } ;
+logical_and     = equality { "&&" equality } ;
+equality        = relational { ( "==" | "!=" ) relational } ;
+relational      = additive { ( "<" | "<=" | ">" | ">=" ) additive } ;
+additive        = multiplicative { ( "+" | "-" ) multiplicative } ;
+multiplicative  = unary { ( "*" | "/" | "%" ) unary } ;
+unary           = [ "-" | "!" ] primary ;
+
+(* Primaries & Low-level Tokens *)
+primary         = ident "[" expression "]"             (* Array Indexing (Read) *)
+                | ident "(" [ argument_list ] ")"      (* function call *)
+                | ident                                (* Scalar Variable (Read) *)
+                | number
+                | "(" expression ")" ;
+
+argument_list   = expression { "," expression } ;
+
+(* Lexical Tokens (Regex-style) *)
+ident           = [a-zA-Z_] { [a-zA-Z0-9_] } ;
+number          = integer | float_literal ;
+integer         = [0-9]+ ;
+float_literal   = [0-9]+ "." [0-9]+ ;

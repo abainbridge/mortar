@@ -1,0 +1,38 @@
+(* High-level Program Structure *)
+variable_decl   = type_spec ident ";" ;
+
+(* Types *)
+type_spec       = "u8" | "u64" ;
+
+(* Statements & Blocks *)
+block           = "{" { statement } "}" ;
+statement       = variable_decl
+                | assignment
+                | expression ";"
+                | block
+                | "while" "(" expression ")" statement
+                | ";" ;
+
+(* Isolated Assignment (No Chaining Allowed) *)
+assignment      = lvalue "=" expression ";" ;
+
+(* L-Value: Anything that can sit on the left-hand side of an assignment *)
+lvalue          = ident ;
+
+(* Expressions & Operator Precedence *)
+expression      = equality ;
+equality        = additive { ( "==" | "!=" ) additive } ;
+additive        = primary { ( "+" | "-" ) primary } ;
+
+(* Primaries & Low-level Tokens *)
+primary         = ident
+                | ident "(" [ argument_list ] ")"      (* function call *)
+                | number
+                | "(" expression ")" ;
+
+argument_list   = expression { "," expression } ;
+
+(* Lexical Tokens (Regex-style) *)
+ident           = [a-zA-Z_] { [a-zA-Z0-9_] } ;
+number          = integer ;
+integer         = [0-9]+ ;
