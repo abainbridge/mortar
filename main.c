@@ -112,7 +112,7 @@ int main() {
     run_test("{ while () {} }", false);
     run_test("{ while 1 {} }", false);
     run_test("{ u8 a; a = 0; while (a) ; }", true);
-//    run_test("{ while (0) ; }", true); // Currently broken because while loop conditional immediate is broken
+    run_test("{ while (0) ; }", true);
 
     // Semantic analysis tests
     run_test("{ a = 1; }", false);

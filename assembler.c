@@ -183,6 +183,11 @@ void asm_emit_ret(void) {
     emit_bytes(c, 1);
 }
 
+void asm_emit_test_al_zero(void) {
+    u8 c[] = { 0xa8, 0x01 };
+    emit_bytes(c, 2);
+}
+
 void asm_emit_cmp_imm(asm_reg_t lhs_reg, asm_reg_t rhs_reg) {
     u8 c[3] = { 0x48, 0x39, 0xc0 };
     c[2] |= (lhs_reg << 3) | rhs_reg;

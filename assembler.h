@@ -44,6 +44,7 @@ void asm_emit_call_rax(void);
 void asm_emit_ret(void);
 
 // Comparisons
+void asm_emit_test_al_zero(void);
 void asm_emit_cmp_imm(asm_reg_t lhs_reg, asm_reg_t rhs_reg);
 void asm_patch_cmp_imm(unsigned offset, i64 imm);
 
