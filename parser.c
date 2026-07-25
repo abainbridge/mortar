@@ -15,7 +15,7 @@
 
 
 static ast_node_t *parse_expression(void);
-static ast_node_t *parse_compound_statement(void);
+static ast_node_t *parse_block(void);
 
 
 // ### Error handling ###
@@ -320,7 +320,7 @@ error:
     return NULL;
 }
 
-static ast_node_t *parse_while_stmt(void) {
+static ast_node_t *parse_while_statement(void) {
     assert(current_token.type == TOKEN_WHILE);
 
     ast_node_t *node = create_ast_node(NODE_WHILE, &current_token);
@@ -341,7 +341,7 @@ static ast_node_t *parse_while_stmt(void) {
     }
 
     if (!tokenizer_next_token()) goto error;
-    node->while_loop.block = parse_compound_statement();
+    node->while_loop.block = parse_block();
     return node;
 
 error:
@@ -351,21 +351,21 @@ error:
 
 static ast_node_t *parse_statement(void) {
     if (current_token.type == TOKEN_WHILE)
-        return parse_while_stmt();
+        return parse_while_statement();
     else if (current_token.type == TOKEN_LPAREN)
-        return parse_compound_statement();
+        return parse_block();
     return parse_expr_statement();
 }
 
-static ast_node_t *parse_compound_statement(void) {
-    ast_node_t *compound_stmt = NULL;
+static ast_node_t *parse_block(void) {
+    ast_node_t *block = NULL;
 
     if (current_token.type != TOKEN_LBRACE)
         return report_error("Expected { Got ", &current_token);
 
     if (!tokenizer_next_token()) return NULL;
 
-    compound_stmt = create_ast_node(NODE_BLOCK, &current_token);
+    block = create_ast_node(NODE_BLOCK, &current_token);
     while (current_token.type != TOKEN_RBRACE) {
         ast_node_t *node = NULL;
 
@@ -381,15 +381,15 @@ static ast_node_t *parse_compound_statement(void) {
         
         if (!node) goto error;
 
-        darray_append(&compound_stmt->block.statements, node);
+        darray_append(&block->block.statements, node);
     }
 
     if (!tokenizer_next_token()) goto error;
 
-    return compound_stmt;
+    return block;
 
 error:
-    parser_free_ast(compound_stmt);
+    parser_free_ast(block);
     return NULL;
 }
 
@@ -402,7 +402,7 @@ ast_node_t *parser_parse(char const *source_code) {
     lscope_init();
     types_init();
     tokenizer_init(source_code);
-    return parse_compound_statement();
+    return parse_block();
 }
 
 void parser_free_ast(ast_node_t *node) {
