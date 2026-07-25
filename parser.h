@@ -80,9 +80,8 @@ typedef struct _ast_node_t {
         } while_loop;
     };
 
-    Token const *token; // The token that is most closely associated with this
-                        // node. Used for reporting source location in error
-                        // messages.
+    Token token; // The token that is most closely associated with this node.
+                 // Used for reporting source location in error messages.
 } ast_node_t;
 
 

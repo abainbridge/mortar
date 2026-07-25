@@ -55,7 +55,7 @@ static void *report_error(char const *msg, Token const *bad_token) {
 static ast_node_t *create_ast_node(ast_node_type_t type, Token const *token) {
     ast_node_t *node = calloc(1, sizeof(ast_node_t));
     node->type = type;
-    node->token = token;
+    node->token = *token;
     return node;
 }
 
