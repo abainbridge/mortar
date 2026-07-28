@@ -45,6 +45,6 @@ void tokenizer_init(char const *source_code);
 bool tokenizer_next_token(void); // Returns false on error.
 
 // Consumes the current token if its type matches, otherwise returns false.
-bool tokenizer_consume(TokenType expected_type);
+// bool tokenizer_consume(TokenType expected_type);
 
 char const *tokenizer_get_name_from_type(TokenType t);

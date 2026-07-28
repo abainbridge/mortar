@@ -165,19 +165,19 @@ bool tokenizer_next_token(void) {
     return true;
 }
 
-bool tokenizer_consume(TokenType expected_type) {
-    if (current_token.type == expected_type) {
-        return tokenizer_next_token();
-    }
-
-    char const *expected = tokenizer_get_name_from_type(expected_type);
-    char const *got = tokenizer_get_name_from_type(current_token.type);
-    printf("Expected %s, but got %s ('%.*s') at line %d column %d\n",
-        expected, got,
-        (int)current_token.lexeme.len, current_token.lexeme.data,
-        line, column);
-    return false;
-}
+// bool tokenizer_consume(TokenType expected_type) {
+//     if (current_token.type == expected_type) {
+//         return tokenizer_next_token();
+//     }
+// 
+//     char const *expected = tokenizer_get_name_from_type(expected_type);
+//     char const *got = tokenizer_get_name_from_type(current_token.type);
+//     printf("Expected %s, but got %s ('%.*s') at line %d column %d\n",
+//         expected, got,
+//         (int)current_token.lexeme.len, current_token.lexeme.data,
+//         line, column);
+//     return false;
+// }
 
 char const *tokenizer_get_name_from_type(TokenType t) {
     switch (t) {
