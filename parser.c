@@ -141,14 +141,29 @@ static ast_node_t *parse_primary(void) {
             rv = parse_func_call(&ident_token);
         }
         else {
+            ast_node_t *identifier_node; // VS2013 insists I put this here.
+
             if (!lscope_get_variable(&ident_token.lexeme))
                 return report_error("Unknown identifier ", &ident_token);
-            rv = create_ast_node(NODE_IDENTIFIER, &ident_token);
-            rv->identifier.name = ident_token.lexeme;
+
+            identifier_node = create_ast_node(NODE_IDENTIFIER, &ident_token);
+            identifier_node->identifier.name = ident_token.lexeme;
+
+            if (current_token.type == TOKEN_LBRACKET) {
+                tokenizer_next_token();
+                rv = create_ast_node(NODE_ARRAY_SUBSCRIPT, &ident_token);
+                rv->array_subscript.identifier = identifier_node;
+                rv->array_subscript.index_expr = parse_expression();
+                if (current_token.type != TOKEN_RBRACKET) {
+                    report_error("Expected ] at end of array subscript. Got ", &current_token);
+                    goto error;
+                }
+                tokenizer_next_token();
+            }
+            else {
+                rv = identifier_node;
+            }
         }
-//         if (!lookup_identifier()) {
-//             report_error("Expected 
-//         }
     }
     else if (current_token.type == TOKEN_NUMBER) {
         rv = create_ast_node(NODE_NUMBER, &current_token);
@@ -281,16 +296,8 @@ static ast_node_t *parse_expression(void) {
     return parse_compare_expression();
 }
 
-static ast_node_t *parse_variable_declaration(object_type_t *obj_type /* can be NULL */) {  
+static ast_node_t *parse_variable_declaration(object_type_t *obj_type) {  
     ast_node_t *node = NULL;
-
-    // Lookup object type from current token, if we haven't already got it.
-    if (!obj_type) {
-        obj_type = types_get_obj_type(&current_token.lexeme);
-        if (!obj_type) {
-            return report_error("Undeclared type ", &current_token);
-        }
-    }
 
     // Get type modifiers, eg array brackets
     bool is_array = false;
@@ -365,8 +372,8 @@ error:
 }
 
 static bool expression_is_lvalue(ast_node_t *expr) {
-    if (expr->type != NODE_IDENTIFIER)
-        return false;
+    if (expr->type == NODE_IDENTIFIER || expr->type == NODE_ARRAY_SUBSCRIPT)
+        return true;
     return true;
 }
 
@@ -575,6 +582,11 @@ void parser_print_ast_node(ast_node_t *node, int indent_level) {
         parser_print_ast_node(node->while_loop.block, indent_level + 2);
         break;
     case NODE_EMPTY:
+        break;
+    case NODE_ARRAY_SUBSCRIPT:
+        printf("ARRAY SUBSCRIPT:\n");
+        parser_print_ast_node(node->array_subscript.identifier, indent_level + 2);
+        parser_print_ast_node(node->array_subscript.index_expr, indent_level + 2);
         break;
 
     default:

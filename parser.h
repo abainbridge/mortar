@@ -20,7 +20,8 @@ typedef enum {
     NODE_FUNCTION_CALL = 8,
     NODE_VARIABLE_DECLARATION,
     NODE_WHILE = 10,
-    NODE_EMPTY
+    NODE_EMPTY, // Used for empty body of a while statement etc.
+    NODE_ARRAY_SUBSCRIPT = 12,
 } ast_node_type_t;
 
 typedef struct _ast_node_t {
@@ -79,6 +80,11 @@ typedef struct _ast_node_t {
             struct _ast_node_t *condition_expr;
             struct _ast_node_t *block;
         } while_loop;
+
+        struct {
+            struct _ast_node_t *identifier;
+            struct _ast_node_t *index_expr;
+        } array_subscript;
     };
 
     Token token; // The token that is most closely associated with this node.
