@@ -21,6 +21,7 @@ static char const *input_code;
 static char const *c;
 static unsigned line, column;
 Token current_token;
+Token prev_token;
 
 
 static void next_char(void) {
@@ -44,6 +45,7 @@ void tokenizer_init(char const *source_code) {
     c = source_code;
     current_token.type = TOKEN_EOF; // Or some initial invalid state
     current_token.lexeme = strview_empty();
+    prev_token = current_token;
     line = 1;
     column = 1;
 
@@ -73,6 +75,7 @@ static bool get_string(void) {
 
 // Gets the next token from the input
 bool tokenizer_next_token(void) {
+    prev_token = current_token;
     skip_whitespace();
 
     current_token.lexeme = strview_empty();

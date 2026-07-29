@@ -46,10 +46,16 @@ static ast_node_t *parse_block(void);
 // ***************************************************************************
 
 static void *report_error(char const *msg, Token const *bad_token) {
+    // Slight hack to improve error messages in the case of getting EOF.
+    if (bad_token->type == TOKEN_EOF) {
+        msg = "Unexpected End of File after. ";
+        bad_token = &prev_token;
+    }
+
     fwrite(msg, strlen(msg), 1, stdout);
-    printf("'%.*s'. line=%d column=%d\n",
-        (int)bad_token->lexeme.len, bad_token->lexeme.data,
-        bad_token->line, bad_token->column);
+        printf("'%.*s'. line=%d column=%d\n",
+            (int)bad_token->lexeme.len, bad_token->lexeme.data,
+            bad_token->line, bad_token->column);
 
     char const *start_of_line = bad_token->lexeme.data - bad_token->column + 1;
     char const *end_of_line = strchr(bad_token->lexeme.data, '\n');

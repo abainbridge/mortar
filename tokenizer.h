@@ -40,6 +40,7 @@ typedef struct {
 
 
 extern Token current_token;
+extern Token prev_token;
 
 void tokenizer_init(char const *source_code);
 bool tokenizer_next_token(void); // Returns false on error.
