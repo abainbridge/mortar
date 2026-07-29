@@ -130,7 +130,7 @@ static void gen_while_loop(ast_node_t *node) {
     gen_node(node->while_loop.condition_expr);
     
     // TODO: We can skip emitting this if the expression evaluation already set flags.
-    asm_emit_test_al_zero();
+    asm_emit_test_rax_zero();
 
     unsigned jeq_end_offset = g_assembler.binary_size;
     asm_emit_je(0);
