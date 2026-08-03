@@ -9,7 +9,7 @@
 typedef struct _ast_node_t ast_node_t;
 
 typedef struct {
-    ast_node_t **data;       // The array. NULL if capacity is 0.
+    ast_node_t **data;    // The array. NULL if capacity is 0.
     unsigned size;        // Number of elements currently stored
     unsigned capacity;    // Max number of elements that can be stored
 } darray_t;

@@ -79,7 +79,7 @@ static ast_node_t *create_ast_node(ast_node_type_t type, Token const *token) {
 
 // The body of if, while, etc can be a statement or a block. We represent both
 // with a darray of ast_node_t for convenience. This function handles that.
-static ast_node_t *parse_statement_or_block() {
+static ast_node_t *parse_statement_or_block(void) {
     ast_node_t *node; // VS 2013 insists I put this here.
 
     if (current_token.type == TOKEN_LBRACE)

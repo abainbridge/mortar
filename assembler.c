@@ -188,7 +188,7 @@ void asm_emit_test_rax_zero(void) {
     emit_bytes(c, 3);
 }
 
-void asm_emit_cmp_imm(asm_reg_t lhs_reg, asm_reg_t rhs_reg) {
+void asm_emit_cmp_reg_reg(asm_reg_t lhs_reg, asm_reg_t rhs_reg) {
     u8 c[3] = { 0x48, 0x39, 0xc0 };
     c[2] |= (lhs_reg << 3) | rhs_reg;
     emit_bytes(c, 3);

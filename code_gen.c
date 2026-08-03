@@ -13,8 +13,10 @@
 #include <stdio.h>
 
 
-// Expression evaluation is done in the most brain-dead way possible. Each
-// operation reads an input from rax and rcx and writes its result to rax.
+// Expression evaluation is done in the most brain-dead way possible. The
+// result is ultimately always written to rax. Unary operations read input 
+// from rax. Binary operations read inputs from rax and rcx.
+//
 // Everything is promoted to u64 before use in the expression evaluation.
 
 
@@ -72,7 +74,7 @@ static void gen_compare(ast_node_t *node) {
     gen_node(node->compare_op.left);
     asm_emit_mov_reg_reg(REG_RCX, REG_RAX);
     gen_node(node->compare_op.right);
-    asm_emit_cmp_imm(REG_RAX, REG_RCX);
+    asm_emit_cmp_reg_reg(REG_RAX, REG_RCX);
 }
 
 static void gen_block(ast_node_t *node) {
