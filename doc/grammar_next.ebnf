@@ -84,15 +84,15 @@ relational      = additive [ ( "<" | "<=" | ">" | ">=" ) additive ] ;
 additive        = multiplicative { ( "+" | "-" ) multiplicative } ;
 multiplicative  = unary { ( "*" | "/" | "%" ) unary } ;
 
-unary           = [ "-" | "!" ] primary ;
-
 (* Primaries & Low-level Tokens *)
-primary         = ident "[" expression "]"             (* Array Indexing (Read) *)
-                | ident "(" [ argument_list ] ")"      (* function call *)
-                | ident                                (* Scalar Variable (Read) *)
+unary           = postfix
+                | ("-" | "!") postfix;
+postfix         = primary
+                  { "[" expression "]"
+                  | "(" [ argument_list ] ")" } ;
+primary         = ident
                 | number
                 | "(" expression ")" ;
-
 argument_list   = expression { "," expression } ;
 
 (* Lexical Tokens (Regex-style) *)
