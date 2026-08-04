@@ -16,6 +16,12 @@ Differences to C:
 
     5. u8 is used instead of bool. 0 and 1 are used instead of true and false.
 
+    6. Floating point literals like "1." and ".5" are not allowed. Use "1.0"
+       and "0.5".
+
+    7. equality and relational operators cannot be chained. eg "a == b == c"
+       is not allowed.
+
 EBNF help:
     [] optional
     {} repetition, none or more
@@ -31,6 +37,10 @@ Info for AIs:
         * String literals
         * Array literals, eg [1, 2, 3]
         * User defined types
+        * Exponents in floating point literals.
+        * Hexadecimal and binary literals.
+        * Digit separators in numeric literals.
+        * More of C's operators: ++, --, -=, +=, *=, /=, %=
 
 *)
 
