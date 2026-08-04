@@ -12,10 +12,19 @@ Differences to C:
 
     3. Single unary operator limit. You cannot write !!boolean_val or - -x.
 
+    4. + is not a unary operator, because it is pointless.
+
 EBNF help:
     [] optional
     {} repetition, none or more
+
+Info for AIs:
     We use an extension that allows Regex-style character specifications.
+
+    The parser handles the dangling else ambiguity by binding the else to the
+    closest preceding if.
+
+    Bitwise operators will be added in a future version.
 
 *)
 
@@ -44,14 +53,7 @@ statement       = variable_decl
                 | "return" [ expression ] ";"
                 | ";" ;
 
-(* Need to support assignments like:
-    get_array()[2] = 123;
-  So we have to disambiguate between:
-    1. variable_decl begins with ident that is a known type_spec
-    2. assignment begins with ident that is an lvalue, followed by an =
-    3. expression begins with an ident that is a known variable or function_decl *)
-
-(* Isolated Assignment (No Chaining Allowed) *)
+(* Assignment *)
 assignment      = lvalue "=" expression ;
 
 (* L-Value: Anything that can sit on the left-hand side of an assignment *)
@@ -65,6 +67,7 @@ equality        = relational { ( "==" | "!=" ) relational } ;
 relational      = additive { ( "<" | "<=" | ">" | ">=" ) additive } ;
 additive        = multiplicative { ( "+" | "-" ) multiplicative } ;
 multiplicative  = unary { ( "*" | "/" | "%" ) unary } ;
+
 unary           = [ "-" | "!" ] primary ;
 
 (* Primaries & Low-level Tokens *)
