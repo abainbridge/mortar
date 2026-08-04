@@ -5,12 +5,17 @@ Differences to C:
     automatically. Declaring an array is like "int[] foo;". Arrays passed to
     functions are passed by reference (like C).
 
+    1a. There's no support for multi-dimensional arrays.
+
     2. Assignments don't return a value. So "if (a = b)" and "a = b = c" are
     compile errors.
+
+    3. Single unary operator limit. You cannot write !!boolean_val or - -x.
 
 EBNF help:
     [] optional
     {} repetition, none or more
+    We use an extension that allows Regex-style character specifications.
 
 *)
 
@@ -22,7 +27,7 @@ parameter_list  = parameter { "," parameter } ;
 parameter       = type_spec ident [ "[" "]" ] ; (* Arrays passed as references omit size *)
 
 (* Types *)
-type_spec       = "int" | "float" | "void" ;
+type_spec       = "u8" | "u64" | "float" | "void" ;
 
 (* Statements & Blocks *)
 block           = "{" { statement } "}" ;
@@ -40,7 +45,7 @@ statement       = variable_decl
   So we have to disambiguate between:
     1. variable_decl begins with ident that is a known type_spec
     2. assignment begins with ident that is an lvalue, followed by an =
-    3. expression begins with an ident that is a known variable or function_decl
+    3. expression begins with an ident that is a known variable or function_decl *)
 
 (* Isolated Assignment (No Chaining Allowed) *)
 assignment      = lvalue "=" expression ;
