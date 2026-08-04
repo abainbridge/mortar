@@ -14,6 +14,8 @@ Differences to C:
 
     4. + is not a unary operator, because it is pointless.
 
+    5. u8 is used instead of bool. 0 and 1 are used instead of true and false.
+
 EBNF help:
     [] optional
     {} repetition, none or more
@@ -24,7 +26,11 @@ Info for AIs:
     The parser handles the dangling else ambiguity by binding the else to the
     closest preceding if.
 
-    Bitwise operators will be added in a future version.
+    Features that will be added in the future:
+        * Bitwise operators
+        * String literals
+        * Array literals, eg [1, 2, 3]
+        * User defined types
 
 *)
 
