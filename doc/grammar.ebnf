@@ -1,32 +1,34 @@
-(* High-level Program Structure *)
-variable_decl   = type_spec ident ";" ;
-
 (* Types *)
-type_spec       = "u8" | "u64" ;
+base_type       = "u8" | "u64" ;
+var_type        = base_type [ "[" "]" ] ;
+
+(* Declarations *)
+variable_decl   = var_type ident ";" ;
 
 (* Statements & Blocks *)
 block           = "{" { statement } "}" ;
 statement       = variable_decl
-                | assignment
-                | expression ";"
+                | assignment ";"       (* e.g., a = 5; or arr[i] = 10; *)
+                | expression ";"       (* e.g., func_call(); *)
                 | block
                 | "while" "(" expression ")" statement
                 | ";" ;
 
-(* Isolated Assignment (No Chaining Allowed) *)
-assignment      = lvalue "=" expression ";" ;
-
-(* L-Value: Anything that can sit on the left-hand side of an assignment *)
-lvalue          = ident ;
+(* Assignment *)
+assignment      = postfix "=" expression ;
 
 (* Expressions & Operator Precedence *)
 expression      = equality ;
-equality        = additive { ( "==" | "!=" ) additive } ;
-additive        = primary { ( "+" | "-" ) primary } ;
+equality        = additive [ ( "==" | "!=" ) additive ] ;
+additive        = unary { ( "+" | "-" ) unary} ;
 
 (* Primaries & Low-level Tokens *)
+unary           = postfix
+                | ("-" | "!") postfix;
+postfix         = primary
+                  { "[" expression "]"
+                  | "(" [ argument_list ] ")" } ;
 primary         = ident
-                | ident "(" [ argument_list ] ")"      (* function call *)
                 | number
                 | "(" expression ")" ;
 
