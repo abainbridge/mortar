@@ -70,10 +70,7 @@ statement       = variable_decl
                 | ";" ;
 
 (* Assignment *)
-assignment      = lvalue "=" expression ;
-
-(* L-Value: Anything that can sit on the left-hand side of an assignment *)
-lvalue          = ident [ "[" expression "]" ] ;
+assignment      = postfix "=" expression ;
 
 (* Expressions & Operator Precedence *)
 expression      = logical_or ;
