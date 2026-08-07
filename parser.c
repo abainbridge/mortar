@@ -385,14 +385,17 @@ static bool expression_is_lvalue(ast_node_t *expr) {
 
 static ast_node_t *parse_statement(void) {
     if (current_token.type == TOKEN_LBRACE)
-        parse_block();
-    else if (current_token.type == TOKEN_WHILE)
+        return parse_block();
+    
+    if (current_token.type == TOKEN_WHILE)
         return parse_while_statement();
-    else if (current_token.type == TOKEN_SEMICOLON) {
+    
+    if (current_token.type == TOKEN_SEMICOLON) {
         tokenizer_next_token();
         return create_ast_node(NODE_EMPTY, &current_token);
     }
-    else if (current_token.type == TOKEN_IDENTIFIER) {
+    
+    if (current_token.type == TOKEN_IDENTIFIER) {
         object_type_t *this_type = types_get_obj_type(&current_token.lexeme);
         if (this_type) {
             return parse_variable_declaration(this_type);
@@ -401,20 +404,16 @@ static ast_node_t *parse_statement(void) {
 
     ast_node_t *expr = parse_expression();
     if (!expr) return NULL;
-    if (expression_is_lvalue(expr) && current_token.type == TOKEN_ASSIGN) {
+    if (expression_is_lvalue(expr) && current_token.type == TOKEN_ASSIGN)
         return parse_assignment(expr);
-    }
-    else if (current_token.type == TOKEN_SEMICOLON) {
+
+    if (current_token.type == TOKEN_SEMICOLON) {
         tokenizer_next_token();
         return expr;
     }
-    else {
-        report_error("Expected ; after expression. Got ", &current_token);
-        parser_free_ast(expr);
-        return NULL;
-    }
-
-    report_error("Expected assignment or expression. Got ", &current_token);
+    
+    report_error("Expected ; after expression. Got ", &current_token);
+    parser_free_ast(expr);
     return NULL;
 }
 

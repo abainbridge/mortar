@@ -60,14 +60,14 @@ parameter       = var_type ident ;
 
 (* Statements & Blocks *)
 block           = "{" { statement } "}" ;
-statement       = variable_decl
-                | assignment ";"       (* e.g., a = 5; or arr[i] = 10; *)
-                | expression ";"       (* e.g., func_call(); *)
-                | block
+statement       = block
                 | "if" "(" expression ")" statement [ "else" statement ]
                 | "while" "(" expression ")" statement
                 | "return" [ expression ] ";"
-                | ";" ;
+                | ";"
+                | variable_decl
+                | assignment ";"       (* e.g., a = 5; or arr[i] = 10; *)
+                | expression ";" ;     (* e.g., func_call(); *)
 
 (* Assignment *)
 assignment      = postfix "=" expression ;
