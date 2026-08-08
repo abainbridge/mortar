@@ -74,7 +74,7 @@ static void gen_compare(ast_node_t *node) {
     gen_node(node->compare_op.left);
     asm_emit_mov_reg_reg(REG_RCX, REG_RAX);
     gen_node(node->compare_op.right);
-    asm_emit_cmp_reg_reg(REG_RAX, REG_RCX);
+    asm_emit_arithmetic(REG_RAX, REG_RCX, TOKEN_MINUS);
 }
 
 static void gen_block(ast_node_t *node) {
@@ -130,9 +130,9 @@ static void gen_while_loop(ast_node_t *node) {
     unsigned start_of_condition = g_assembler.binary_size;
     
     gen_node(node->while_loop.condition_expr);
-    
-    // TODO: We can skip emitting this if the expression evaluation already set flags.
-    asm_emit_test_rax_zero();
+
+    // Expression eval will leave result in RAX, so we need to test if RAX is zero.
+    asm_emit_cmp_reg_reg(REG_RAX, REG_RAX);
 
     unsigned jeq_end_offset = g_assembler.binary_size;
     asm_emit_je(0);

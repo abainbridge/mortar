@@ -183,11 +183,6 @@ void asm_emit_ret(void) {
     emit_bytes(c, 1);
 }
 
-void asm_emit_test_rax_zero(void) {
-    u8 c[] = { 0x48, 0x85, 0xc0 };
-    emit_bytes(c, 3);
-}
-
 void asm_emit_cmp_reg_reg(asm_reg_t lhs_reg, asm_reg_t rhs_reg) {
     u8 c[3] = { 0x48, 0x39, 0xc0 };
     c[2] |= (lhs_reg << 3) | rhs_reg;
@@ -235,6 +230,9 @@ void asm_emit_arithmetic(asm_reg_t dst_reg, asm_reg_t src_reg, TokenType operati
     switch (operation) {
     case TOKEN_PLUS:
         c[1] = 0x01; // ADD r/m64, r64
+        break;
+    case TOKEN_MINUS:
+        c[1] = 0x29;
         break;
     default:
         printf("Unknown arithmetic operation\n");
