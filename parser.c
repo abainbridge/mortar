@@ -380,7 +380,7 @@ error:
 static bool expression_is_lvalue(ast_node_t *expr) {
     if (expr->type == NODE_IDENTIFIER || expr->type == NODE_ARRAY_SUBSCRIPT)
         return true;
-    return true;
+    return false;
 }
 
 static ast_node_t *parse_statement(void) {
