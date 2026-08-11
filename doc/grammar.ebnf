@@ -27,10 +27,12 @@ unary           = postfix
                 | ("-" | "!") postfix;
 postfix         = primary
                   { "[" expression "]"
-                  | "(" [ argument_list ] ")" } ;
+                  | "(" [ argument_list ] ")"
+                  | "." ident } ;
 primary         = "(" expression ")"
                 | ident
-                | number ;
+                | number
+                | string_literal ;
 
 argument_list   = expression { "," expression } ;
 

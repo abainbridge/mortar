@@ -172,19 +172,18 @@ static ast_node_t *parse_postfix(void) {
     ast_node_t *expr = parse_primary();
     ast_node_t *tmp = NULL;
 
-    while (current_token.type == TOKEN_LBRACKET || current_token.type == TOKEN_LPAREN) {
+    while (1) {
         if (current_token.type == TOKEN_LBRACKET) {
+            // Array subscript
             if (!tokenizer_next_token()) goto error;
             tmp = create_ast_node(NODE_ARRAY_SUBSCRIPT, &current_token);
             tmp->array_subscript.target = expr;
             tmp->array_subscript.index_expr = parse_expression();
             if (current_token.type != TOKEN_RBRACKET) goto error;
-            tokenizer_next_token();
-            expr = tmp;
         }
-        else {
-            // Must be a TOKEN_LPAREN then, and therefore this is a function call.
-            if (expr->type != NODE_IDENTIFIER) {
+        else if (current_token.type == TOKEN_LPAREN) {
+            // Function call
+            if (expr->type != NODE_IDENTIFIER && expr->type != NODE_MEMBER_EXPR) {
                 report_error("Expected function name before (. Got ", &expr->token);
                 goto error;
             }
@@ -200,15 +199,32 @@ static ast_node_t *parse_postfix(void) {
                 report_error("Expected ). Got ", &current_token);
                 goto error;
             }
-            if (!tokenizer_next_token()) goto error;
-            expr = tmp;
         }
+        else if (current_token.type == TOKEN_DOT) {
+            // Struct member
+            if (!tokenizer_next_token()) goto error;
+            if (current_token.type != TOKEN_IDENTIFIER) {
+                report_error("Expected identifier after '.'. Got ", &current_token);
+                goto error;
+            }
+            tmp = create_ast_node(NODE_MEMBER_EXPR, &current_token);
+            tmp->member_expr.target = expr;
+            tmp->member_expr.member_name = current_token.lexeme;
+        }
+        else {
+            break;
+        }
+
+        tokenizer_next_token();
+        expr = tmp;
+        tmp = NULL;
     }
 
     return expr;
 
 error:
     parser_free_ast(expr);
+    parser_free_ast(tmp);
     return NULL;
 }
 

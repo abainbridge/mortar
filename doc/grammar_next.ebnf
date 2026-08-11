@@ -26,6 +26,9 @@ Differences to C:
 
     9. "." is used for dereferencing pointers instead of "->". (if we ever support pointers).
 
+    10. Stack variables are initialized to zero. (This isn't nothing to do with
+        the grammar, but is listed here for convenience).
+
 EBNF help:
     [] optional
     {} repetition, none or more
@@ -90,7 +93,8 @@ unary           = postfix
                 | ("-" | "!") postfix;
 postfix         = primary
                   { "[" expression "]"
-                  | "(" [ argument_list ] ")" } ;
+                  | "(" [ argument_list ] ")"
+                  | "." ident } ;
 primary         = "(" expression ")"
                 | ident
                 | number

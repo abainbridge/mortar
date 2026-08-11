@@ -22,6 +22,7 @@ typedef enum {
     NODE_WHILE = 10,
     NODE_EMPTY, // Used for empty body of a while statement etc.
     NODE_ARRAY_SUBSCRIPT = 12,
+    NODE_MEMBER_EXPR
 } ast_node_type_t;
 
 typedef struct _ast_node_t {
@@ -85,6 +86,11 @@ typedef struct _ast_node_t {
             struct _ast_node_t *target; // Something that evaluates to an array.
             struct _ast_node_t *index_expr;
         } array_subscript;
+
+        struct {
+            struct _ast_node_t *target;
+            strview_t member_name;
+        } member_expr;
     };
 
     Token token; // The token that is most closely associated with this node.
