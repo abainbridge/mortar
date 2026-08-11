@@ -140,36 +140,9 @@ static ast_node_t *parse_primary(void) {
         if (!tokenizer_next_token()) goto error;
     }
     else if (current_token.type == TOKEN_IDENTIFIER) {
-        Token ident_token = current_token;
-        if (!tokenizer_next_token()) goto error;
-
-        if (current_token.type == TOKEN_LPAREN) {
-            rv = parse_func_call(&ident_token);
-        }
-        else {
-            ast_node_t *identifier_node; // VS2013 insists I put this here.
-
-            if (!lscope_get_variable(&ident_token.lexeme))
-                return report_error("Unknown identifier ", &ident_token);
-
-            identifier_node = create_ast_node(NODE_IDENTIFIER, &ident_token);
-            identifier_node->identifier.name = ident_token.lexeme;
-
-            if (current_token.type == TOKEN_LBRACKET) {
-                tokenizer_next_token();
-                rv = create_ast_node(NODE_ARRAY_SUBSCRIPT, &ident_token);
-                rv->array_subscript.identifier = identifier_node;
-                rv->array_subscript.index_expr = parse_expression();
-                if (current_token.type != TOKEN_RBRACKET) {
-                    report_error("Expected ] at end of array subscript. Got ", &current_token);
-                    goto error;
-                }
-                tokenizer_next_token();
-            }
-            else {
-                rv = identifier_node;
-            }
-        }
+        rv = create_ast_node(NODE_IDENTIFIER, &current_token);
+        rv->identifier.name = current_token.lexeme;
+        tokenizer_next_token();
     }
     else if (current_token.type == TOKEN_NUMBER) {
         rv = create_ast_node(NODE_NUMBER, &current_token);
@@ -195,6 +168,50 @@ error:
     return NULL;
 }
 
+static ast_node_t *parse_postfix(void) {
+    ast_node_t *expr = parse_primary();
+    ast_node_t *tmp = NULL;
+
+    while (current_token.type == TOKEN_LBRACKET || current_token.type == TOKEN_LPAREN) {
+        if (current_token.type == TOKEN_LBRACKET) {
+            if (!tokenizer_next_token()) goto error;
+            tmp = create_ast_node(NODE_ARRAY_SUBSCRIPT, &current_token);
+            tmp->array_subscript.target = expr;
+            tmp->array_subscript.index_expr = parse_expression();
+            if (current_token.type != TOKEN_RBRACKET) goto error;
+            tokenizer_next_token();
+            expr = tmp;
+        }
+        else {
+            // Must be a TOKEN_LPAREN then, and therefore this is a function call.
+            if (expr->type != NODE_IDENTIFIER) {
+                report_error("Expected function name before (. Got ", &expr->token);
+                goto error;
+            }
+            tmp = create_ast_node(NODE_FUNCTION_CALL, &expr->token);
+            tmp->func_call.func_name = expr->token.lexeme;
+            if (!tokenizer_next_token()) goto error;
+            if (current_token.type != TOKEN_STRING) {
+                report_error("Expected string argument for puts(). Got ", &current_token);
+                goto error;
+            }
+            darray_append(&tmp->func_call.parameters, parse_primary());
+            if (current_token.type != TOKEN_RPAREN) {
+                report_error("Expected ). Got ", &current_token);
+                goto error;
+            }
+            if (!tokenizer_next_token()) goto error;
+            expr = tmp;
+        }
+    }
+
+    return expr;
+
+error:
+    parser_free_ast(expr);
+    return NULL;
+}
+
 static ast_node_t *parse_unary_expression(void) {
     ast_node_t *rv = NULL;
 
@@ -202,13 +219,11 @@ static ast_node_t *parse_unary_expression(void) {
         rv = create_ast_node(NODE_UNARY_OP, &current_token);
         rv->unary_op.operator = current_token.type;
         if (!tokenizer_next_token()) goto error;
-        rv->unary_op.operand = parse_unary_expression();
+        rv->unary_op.operand = parse_postfix();
         return rv;
     }
 
-    rv = parse_primary();
-    if (!rv) goto error;
-    return rv;
+    return parse_postfix();
 
 error:
     parser_free_ast(rv);
@@ -272,6 +287,11 @@ error:
 }
 
 static ast_node_t *parse_assignment(ast_node_t *left) {
+    if (left->type != NODE_IDENTIFIER)
+        return report_error("LHS of assignment must be a variable.", &left->token);
+    if (!lscope_get_variable(&left->identifier.name))
+        return report_error("Unknown identifier ", &left->token);
+
     ASSERT(current_token.type == TOKEN_ASSIGN);
     Token assign_token = current_token;
 
@@ -590,7 +610,7 @@ void parser_print_ast_node(ast_node_t *node, int indent_level) {
         break;
     case NODE_ARRAY_SUBSCRIPT:
         printf("ARRAY SUBSCRIPT:\n");
-        parser_print_ast_node(node->array_subscript.identifier, indent_level + 2);
+        parser_print_ast_node(node->array_subscript.target, indent_level + 2);
         parser_print_ast_node(node->array_subscript.index_expr, indent_level + 2);
         break;
 

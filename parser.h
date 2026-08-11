@@ -82,7 +82,7 @@ typedef struct _ast_node_t {
         } while_loop;
 
         struct {
-            struct _ast_node_t *identifier;
+            struct _ast_node_t *target; // Something that evaluates to an array.
             struct _ast_node_t *index_expr;
         } array_subscript;
     };
