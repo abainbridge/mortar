@@ -54,8 +54,7 @@ static void gen_binary_op(ast_node_t *node) {
         asm_emit_arithmetic(REG_RAX, REG_RCX, node->binary_op.op);
         break;
     default:
-        printf("Unknown binary op\n");
-        DBG_BREAK();
+        ABORT("Unknown binary op.");
     }
 }
 
@@ -179,8 +178,7 @@ static void gen_node(ast_node_t *node) {
     case NODE_EMPTY:
         break;
     default:
-        printf("gen_node() unknown type\n");
-        DBG_BREAK();
+        ABORT("gen_node() unknown type");
     }
 }
 

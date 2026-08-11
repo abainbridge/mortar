@@ -13,9 +13,16 @@
 #define FATAL_ERROR(msg, ...) { printf(msg "\n", ##__VA_ARGS__); exit(-1); }
 
 #ifdef _MSC_VER
-#define DBG_BREAK() _CrtDbgBreak()
+#define ABORT(msg) { \
+    printf("Abort at %s:%d, because %s. Press return.\n", __FILE__, __LINE__, msg); \
+    if (!IsDebuggerPresent()) getchar(); \
+    __debugbreak(); \
+}
 #else
-#define DBG_BREAK() __asm__("int3")
+#define ABORT(msg) { \
+    printf("Abort at %s:%d, because %s. Press return.\n", __FILE__, __LINE__, msg); \
+    abort(); \
+}
 #endif
 
 // The std library assert() function causes VS 21013 to show two dialogs you

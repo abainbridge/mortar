@@ -92,11 +92,12 @@ void asm_emit_mov_reg_to_stack(asm_reg_t src_reg, unsigned stack_offset) {
     i64 num_bytes = (src_reg == REG_AL ? 1 : 8);
     i64 relative_addr = -(i64)stack_offset - num_bytes;
     if (!fits_in_s8(relative_addr))
-        DBG_BREAK();
+        ABORT("Only 8-bit stack offsets are supported");
 
     switch (src_reg) {
     case REG_RAX:
     case REG_RCX:
+    case REG_RDX:
         // mov qword ptr [rbp + stack_offset], src_reg
         emit_bytes((u8[]){ 0x48, 0x89, 0x45 + (src_reg << 3), (i8)relative_addr }, 4);
         break;
@@ -110,7 +111,7 @@ void asm_emit_mov_stack_to_reg(asm_reg_t dst_reg, unsigned stack_offset) {
     i64 num_bytes = (dst_reg == REG_AL ? 1 : 8);
     i64 relative_addr = -(i64)stack_offset - num_bytes;
     if (!fits_in_s8(relative_addr))
-        DBG_BREAK();
+        ABORT("Only 8-bit stack offsets are supported");
 
     switch (dst_reg) {
     case REG_RAX:
@@ -127,7 +128,7 @@ void asm_emit_mov_stack_to_reg(asm_reg_t dst_reg, unsigned stack_offset) {
 void asm_emit_zero_stack_range(unsigned stack_offset, unsigned num_bytes) {
     i64 relative_addr = -(i64)stack_offset - (i64)num_bytes;
     if (!fits_in_s8(relative_addr))
-        DBG_BREAK();
+        ABORT("Only 8-bit stack offsets are supported");
 
     switch (num_bytes) {
     case 1:
@@ -149,7 +150,7 @@ void asm_emit_zero_stack_range(unsigned stack_offset, unsigned num_bytes) {
         emit_bytes((u8[]){ 0xf3, 0x0f, 0x7f, 0x45, (i8)relative_addr }, 5);
         break;
     default:
-        DBG_BREAK();
+        ABORT("Size unsupported");
     }
 }
 
@@ -167,6 +168,7 @@ void asm_emit_mov_imm_64(asm_reg_t dst_reg, u64 val) {
     switch (dst_reg) {
     case REG_RAX: c[1] = 0xb8; break;
     case REG_RCX: c[1] = 0xb9; break;
+    default: ASSERT(0);
     }
 
     emit_bytes(c, 2);
@@ -193,7 +195,7 @@ void asm_emit_jmp_imm(unsigned target_offset) {
     int32_t rel_offset32; // VS2013 needs this to be here.
     i64 rel_offset = (i64)target_offset - (i64)g_assembler.binary_size - 5;
     if (!fits_in_s32(rel_offset))
-        DBG_BREAK();
+        ABORT("Relative offset too big");
 
     rel_offset32 = (int32_t)rel_offset;
     u8 c[] = { 0xe9 };
@@ -205,7 +207,7 @@ void asm_emit_je(unsigned target_offset) {
     int32_t rel_offset32; // VS2013 needs this to be here.
     i64 rel_offset = (i64)target_offset - (i64)g_assembler.binary_size - 6;
     if (!fits_in_s32(rel_offset))
-        DBG_BREAK();
+        ABORT("Relative offset too big");
         
     rel_offset32 = (int32_t)rel_offset;
     u8 c[] = { 0x0f, 0x84 };
@@ -218,7 +220,7 @@ void asm_patch_je(unsigned offset_to_patch, unsigned target_offset) {
     i64 rel_offset = (i64)target_offset - (i64)offset_to_patch - 6;
     u8 *c = g_assembler.binary + offset_to_patch;
     if (!fits_in_s32(rel_offset))
-        DBG_BREAK();
+        ABORT("Relative offset too big");
 
     rel_offset32 = (int32_t)rel_offset;
     memcpy(&c[2], &rel_offset32, 4);
@@ -235,8 +237,7 @@ void asm_emit_arithmetic(asm_reg_t dst_reg, asm_reg_t src_reg, TokenType operati
         c[1] = 0x29;
         break;
     default:
-        printf("Unknown arithmetic operation\n");
-        DBG_BREAK();
+        ABORT("Unknown arithmetic operation\n");
     }
     
     c[2] = 0xc0 | // Mod = 11
