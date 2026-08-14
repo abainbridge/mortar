@@ -73,7 +73,7 @@ typedef struct _ast_node_t {
         } func_call;
 
         struct {
-            derived_type_t type_info;
+            type_info_t type_info;
             strview_t identifier_name;
         } var_decl;
 

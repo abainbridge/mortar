@@ -22,6 +22,23 @@
 
 static void gen_node(ast_node_t *node);
 
+
+// *********************************************
+// Helper functions
+// *********************************************
+
+static void gen_function_call_member_expr(ast_node_t *me) {
+//     ASSERT(me->member_expr.target->type == NODE_IDENTIFIER);
+//     strview_t target_name = me->member_expr.target->identifier.name;
+//     types_get_obj_type(target_name);
+//     (strview_cmp_cstr(target_name, "
+}
+
+
+// *********************************************
+// Main generation functions - one per node type
+// *********************************************
+
 static void gen_assignment(ast_node_t *node) {
     ast_node_t *right = node->assignment.right;
     gen_node(right);
@@ -32,11 +49,11 @@ static void gen_assignment(ast_node_t *node) {
     unsigned offset = sframe_get_variable_offset(&left->identifier.name);
 
     // Get type of LHS
-    derived_type_t *type = lscope_get_variable(&left->identifier.name);
+    type_info_t *type = lscope_get_variable(&left->identifier.name);
     ASSERT(type);
 
     // Copy RAX or AL to that address on the stack.
-    if (type->object_type.num_bytes == 1) {
+    if (type->num_bytes == 1) {
         asm_emit_mov_reg_to_stack(REG_AL, offset);
     }
     else {
@@ -60,10 +77,10 @@ static void gen_binary_op(ast_node_t *node) {
 
 // This function is only used to read from an identifier.
 static void gen_identifier(ast_node_t *node) {
-    derived_type_t *type = lscope_get_variable(&node->identifier.name);
+    type_info_t *type = lscope_get_variable(&node->identifier.name);
     ASSERT(type);
     unsigned offset = sframe_get_variable_offset(&node->identifier.name);
-    if (type->object_type.num_bytes == 1)
+    if (type->num_bytes == 1)
         asm_emit_mov_stack_to_reg(REG_AL, offset);
     else
         asm_emit_mov_stack_to_reg(REG_RAX, offset);
@@ -116,6 +133,9 @@ static void gen_function_call(ast_node_t *node) {
         asm_emit_stack_dealloc(32);
     
         break;
+    case NODE_MEMBER_EXPR:
+        gen_function_call_member_expr(node->func_call.callee);
+        break;
        
     default:
         ABORT("Bad callee type");
@@ -127,7 +147,7 @@ static void gen_variable_declaration(ast_node_t *node) {
     if (node->var_decl.type_info.is_array)
         num_bytes = sizeof(darray_t);
     else
-        num_bytes = node->var_decl.type_info.object_type.num_bytes;
+        num_bytes = node->var_decl.type_info.num_bytes;
 
     unsigned offset = sframe_add_variable(&node->var_decl.identifier_name, num_bytes);
     asm_emit_zero_stack_range(offset, num_bytes);

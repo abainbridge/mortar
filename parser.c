@@ -332,7 +332,7 @@ static ast_node_t *parse_expression(void) {
     return parse_compare_expression();
 }
 
-static ast_node_t *parse_variable_declaration(object_type_t *obj_type) {  
+static ast_node_t *parse_variable_declaration(type_info_t *obj_type) {  
     ast_node_t *node = NULL;
 
     // Get type modifiers, eg array brackets
@@ -352,8 +352,7 @@ static ast_node_t *parse_variable_declaration(object_type_t *obj_type) {
         return report_error("Duplicate declaration of variable ", &current_token);
 
     node = create_ast_node(NODE_VARIABLE_DECLARATION, &current_token);
-    node->var_decl.type_info.object_type = *obj_type;
-    node->var_decl.type_info.is_array = is_array;
+    node->var_decl.type_info = *obj_type;
     node->var_decl.identifier_name = current_token.lexeme;
 
     // Store the variable and type
@@ -426,7 +425,7 @@ static ast_node_t *parse_statement(void) {
     }
     
     if (current_token.type == TOKEN_IDENTIFIER) {
-        object_type_t *this_type = types_get_obj_type(&current_token.lexeme);
+        type_info_t *this_type = types_get_obj_type(&current_token.lexeme);
         if (this_type) {
             return parse_variable_declaration(this_type);
         }
@@ -617,12 +616,12 @@ void parser_print_ast_node(ast_node_t *node, int indent_level) {
         if (node->var_decl.type_info.is_array) {
             printf("VARIABLE DECL: %.*s, array, item num_bytes=%d\n",
                 node->var_decl.identifier_name.len, node->var_decl.identifier_name.data,
-                node->var_decl.type_info.object_type.num_bytes);
+                node->var_decl.type_info.num_bytes);
         }
         else {
             printf("VARIABLE DECL: %.*s, num_bytes=%d\n",
                 node->var_decl.identifier_name.len, node->var_decl.identifier_name.data,
-                node->var_decl.type_info.object_type.num_bytes);
+                node->var_decl.type_info.num_bytes);
         }
         break;
     case NODE_WHILE:
