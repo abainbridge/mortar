@@ -97,7 +97,6 @@ void asm_emit_mov_reg_to_stack(asm_reg_t src_reg, unsigned stack_offset) {
     switch (src_reg) {
     case REG_RAX:
     case REG_RCX:
-    case REG_RDX:
         // mov qword ptr [rbp + stack_offset], src_reg
         emit_bytes((u8[]){ 0x48, 0x89, 0x45 + (src_reg << 3), (i8)relative_addr }, 4);
         break;
