@@ -490,6 +490,8 @@ void parser_free_ast(ast_node_t *node) {
     switch (node->type) {
     case NODE_NUMBER:
     case NODE_IDENTIFIER:
+    case NODE_EMPTY:
+    case NODE_VARIABLE_DECLARATION:
         // No dynamic memory
         break;
     case NODE_ASSIGNMENT:
@@ -516,6 +518,10 @@ void parser_free_ast(ast_node_t *node) {
         }
     case NODE_FUNCTION_CALL:
         darray_free(&node->func_call.parameters);
+        break;
+    case NODE_WHILE:
+        parser_free_ast(node->while_loop.block);
+        parser_free_ast(node->while_loop.condition_expr);
         break;
     default:
         printf("Don't know how to free node type %d\n", node->type);
