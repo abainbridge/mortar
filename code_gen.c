@@ -101,17 +101,25 @@ static void gen_function_call(ast_node_t *node) {
         dst_reg++;
     }
 
-    // Allocate 32-byte stack shadow space
-    asm_emit_stack_alloc(32);
+    switch (node->func_call.callee->type) {
+    case NODE_IDENTIFIER:
+        // Allocate 32-byte stack shadow space
+        asm_emit_stack_alloc(32);
 
-    // Put address of func to call in rax
-    asm_emit_mov_imm_64(REG_RAX, (u64)puts);
+        // Put address of func to call in rax
+        asm_emit_mov_imm_64(REG_RAX, (u64)puts);
 
-    // call rax
-    asm_emit_call_rax();
+        // call rax
+        asm_emit_call_rax();
 
-    // Deallocate the stack shadow space
-    asm_emit_stack_dealloc(32);
+        // Deallocate the stack shadow space
+        asm_emit_stack_dealloc(32);
+    
+        break;
+       
+    default:
+        ABORT("Bad callee type");
+    }
 }
 
 static void gen_variable_declaration(ast_node_t *node) {

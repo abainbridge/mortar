@@ -68,7 +68,7 @@ typedef struct _ast_node_t {
         } string_literal;
 
         struct {
-            strview_t func_name;
+            struct _ast_node_t *callee;
             darray_t parameters; // Array stores pointers to ast_node_ts
         } func_call;
 

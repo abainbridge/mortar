@@ -13,17 +13,12 @@
 #define FATAL_ERROR(msg, ...) { printf(msg "\n", ##__VA_ARGS__); exit(-1); }
 
 #ifdef _MSC_VER
-#define ABORT(msg) { \
-    printf("Abort at %s:%d, because %s. Press return.\n", __FILE__, __LINE__, msg); \
+#define ABORT(msg, ...) { \
+    printf("Abort at %s:%d, because ", __FILE__, __LINE__); \
+    printf(msg "Press return.\n", msg, ##__VA_ARGS__); \
     if (!IsDebuggerPresent()) getchar(); \
     __debugbreak(); \
 }
-#else
-#define ABORT(msg) { \
-    printf("Abort at %s:%d, because %s. Press return.\n", __FILE__, __LINE__, msg); \
-    abort(); \
-}
-#endif
 
 // The std library assert() function causes VS 21013 to show two dialogs you
 // have to click through in order to get to the debugger. This macro reduces
@@ -31,7 +26,24 @@
 int IsDebuggerPresent(void);
 #define ASSERT(x) if (!(x)) { \
     printf("Assert failed. %s:%d. Press return.\n", __FILE__, __LINE__); \
-    if (!IsDebuggerPresent()) getchar(); __debugbreak(); }
+if (!IsDebuggerPresent()) getchar(); __debugbreak(); }
+
+#else // not _MSC_VER
+
+#define ABORT(msg) { \
+    printf("Abort at %s:%d, because %s. Press return.\n", __FILE__, __LINE__, msg); \
+    abort(); \
+}
+
+// The std library assert() function causes VS 21013 to show two dialogs you
+// have to click through in order to get to the debugger. This macro reduces
+// that to one. It also makes asserts work in release builds.
+int IsDebuggerPresent(void);
+#define ASSERT(x) if (!(x)) { \
+    printf("Assert failed. %s:%d. Press return.\n", __FILE__, __LINE__); \
+    abort(); }
+#endif
+
 
 typedef uint8_t u8;
 typedef int8_t i8;

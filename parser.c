@@ -95,31 +95,35 @@ static ast_node_t *parse_statement_or_block(void) {
 // Parser functions that correspond to a grammar rule and AstNodeType
 // ***************************************************************************
 
-static ast_node_t *parse_func_call(Token const *name) {
+static ast_node_t *parse_func_call(ast_node_t *callee) {
     ast_node_t *rv = NULL;
 
-    if (strview_cmp_cstr(&name->lexeme, "puts")) {
-        if (!tokenizer_next_token()) goto error;
-
-        rv = create_ast_node(NODE_FUNCTION_CALL, name);
-        rv->func_call.func_name = name->lexeme;
-        while (current_token.type != TOKEN_RPAREN) {
-            ast_node_t *expr = parse_expression();
-            if (!expr) goto error;
-            darray_append(&rv->func_call.parameters, expr);
-
-            if (current_token.type == TOKEN_COMMA) {
-                if (!tokenizer_next_token()) goto error;
-            }
+    if (callee->type == NODE_IDENTIFIER) {
+        if (!strview_cmp_cstr(&callee->identifier.name, "puts")) {
+            report_error("No global function called ", &callee->token);
+            goto error;
         }
-
-        tokenizer_next_token();
-        return rv;
+    }
+    else if (callee->type == NODE_MEMBER_EXPR) {
     }
     else {
-        report_error("Unknown function ", name);
-        goto error;
+        ABORT("Bad callee type");
     }
+
+    rv = create_ast_node(NODE_FUNCTION_CALL, &current_token);
+    rv->func_call.callee = callee;
+
+    while (current_token.type != TOKEN_RPAREN) {
+        ast_node_t *expr = parse_expression();
+        if (!expr) goto error;
+        darray_append(&rv->func_call.parameters, expr);
+
+        if (current_token.type == TOKEN_COMMA) {
+            if (!tokenizer_next_token()) goto error;
+        }
+    }
+
+    return rv;
 
 error:
     parser_free_ast(rv);
@@ -187,18 +191,8 @@ static ast_node_t *parse_postfix(void) {
                 report_error("Expected function name before (. Got ", &expr->token);
                 goto error;
             }
-            tmp = create_ast_node(NODE_FUNCTION_CALL, &expr->token);
-            tmp->func_call.func_name = expr->token.lexeme;
             if (!tokenizer_next_token()) goto error;
-            if (current_token.type != TOKEN_STRING) {
-                report_error("Expected string argument for puts(). Got ", &current_token);
-                goto error;
-            }
-            darray_append(&tmp->func_call.parameters, parse_primary());
-            if (current_token.type != TOKEN_RPAREN) {
-                report_error("Expected ). Got ", &current_token);
-                goto error;
-            }
+            tmp = parse_func_call(expr);
         }
         else if (current_token.type == TOKEN_DOT) {
             // Struct member
@@ -523,6 +517,9 @@ void parser_free_ast(ast_node_t *node) {
     case NODE_FUNCTION_CALL:
         darray_free(&node->func_call.parameters);
         break;
+    default:
+        printf("Don't know how to free node type %d\n", node->type);
+        ASSERT(0);
     }
 
     free(node);
@@ -601,7 +598,12 @@ void parser_print_ast_node(ast_node_t *node, int indent_level) {
         printf("STRING: %.*s\n", node->string_literal.val.len, node->string_literal.val.data);
         break;
     case NODE_FUNCTION_CALL:
-        printf("FUNCTION_CALL: %.*s\n", node->func_call.func_name.len, node->func_call.func_name.data);
+        printf("FUNCTION_CALL:\n");
+        print_ast_indent(indent_level + 1);
+        printf("CALLEE:\n");
+        parser_print_ast_node(node->func_call.callee, indent_level + 2);
+        print_ast_indent(indent_level + 1);
+        printf("PARAMETERS:\n");
         for (unsigned i = 0; i < node->func_call.parameters.size; i++)
             parser_print_ast_node(node->func_call.parameters.data[i], indent_level + 2);
         break;
@@ -628,6 +630,12 @@ void parser_print_ast_node(ast_node_t *node, int indent_level) {
         printf("ARRAY SUBSCRIPT:\n");
         parser_print_ast_node(node->array_subscript.target, indent_level + 2);
         parser_print_ast_node(node->array_subscript.index_expr, indent_level + 2);
+        break;
+    case NODE_MEMBER_EXPR:
+        printf("MEMBER EXPR:\n");
+        parser_print_ast_node(node->member_expr.target, indent_level + 2);
+        print_ast_indent(indent_level + 2);
+        printf("TARGET: %.*s\n", node->member_expr.member_name.len, node->member_expr.member_name.data);
         break;
 
     default:
