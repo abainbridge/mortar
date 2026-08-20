@@ -1,3 +1,6 @@
+// This module implements a lookup table for variables that are currently in
+// scope.
+
 #pragma once
 
 

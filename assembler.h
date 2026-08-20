@@ -8,6 +8,9 @@
 typedef enum {
     REG_RAX,
     REG_RCX,
+    REG_RDX,
+    REG_RBX,
+    REG_RSP,
     REG_AL,
 } asm_reg_t;
 
@@ -34,6 +37,8 @@ void asm_emit_stack_dealloc(u8 num_bytes);
 void asm_emit_mov_reg_to_stack(asm_reg_t src_reg, unsigned stack_offset);
 void asm_emit_mov_stack_to_reg(asm_reg_t dst_reg, unsigned stack_offset);
 void asm_emit_zero_stack_range(unsigned stack_offset, unsigned num_bytes);
+void asm_emit_push_reg(asm_reg_t reg);
+void asm_emit_pop_reg(asm_reg_t reg);
 
 // Non stack moves
 void asm_emit_mov_reg_reg(asm_reg_t dst_reg, asm_reg_t src_reg);
@@ -53,3 +58,4 @@ void asm_patch_je(unsigned offset_to_patch, unsigned target_offset);
 
 // Arithmetic/logic
 void asm_emit_arithmetic(asm_reg_t dst_reg, asm_reg_t src_reg, TokenType operation);
+void asm_emit_lea(asm_reg_t dst_reg, asm_reg_t src_reg, u8 displacement);

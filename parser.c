@@ -86,7 +86,7 @@ static ast_node_t *parse_statement_or_block(void) {
         return parse_block();
 
     node = create_ast_node(NODE_BLOCK, &current_token);
-    darray_append(&node->block.statements, parse_statement());
+    ast_darray_append(&node->block.statements, parse_statement());
     return node;
 }
 
@@ -116,7 +116,7 @@ static ast_node_t *parse_func_call(ast_node_t *callee) {
     while (current_token.type != TOKEN_RPAREN) {
         ast_node_t *expr = parse_expression();
         if (!expr) goto error;
-        darray_append(&rv->func_call.parameters, expr);
+        ast_darray_append(&rv->func_call.parameters, expr);
 
         if (current_token.type == TOKEN_COMMA) {
             if (!tokenizer_next_token()) goto error;
@@ -353,6 +353,7 @@ static ast_node_t *parse_variable_declaration(type_info_t *obj_type) {
 
     node = create_ast_node(NODE_VARIABLE_DECLARATION, &current_token);
     node->var_decl.type_info = *obj_type;
+    node->var_decl.type_info.is_array = is_array;
     node->var_decl.identifier_name = current_token.lexeme;
 
     // Store the variable and type
@@ -459,7 +460,7 @@ static ast_node_t *parse_block(void) {
         ast_node_t *node = parse_statement();
         if (!node) goto error;
 
-        darray_append(&block->block.statements, node);
+        ast_darray_append(&block->block.statements, node);
     }
 
     if (!tokenizer_next_token()) goto error;
@@ -509,14 +510,14 @@ void parser_free_ast(ast_node_t *node) {
         parser_free_ast(node->unary_op.operand);
         break;
     case NODE_BLOCK: {
-            for (unsigned i = 0; i < node->block.statements.size; i++) {
+            for (unsigned i = 0; i < node->block.statements.num_items; i++) {
                 parser_free_ast(node->block.statements.data[i]);
             }
-            darray_free(&node->block.statements);
+            ast_darray_free(&node->block.statements);
             break;
         }
     case NODE_FUNCTION_CALL:
-        darray_free(&node->func_call.parameters);
+        ast_darray_free(&node->func_call.parameters);
         break;
     case NODE_WHILE:
         parser_free_ast(node->while_loop.block);
@@ -593,8 +594,8 @@ void parser_print_ast_node(ast_node_t *node, int indent_level) {
         parser_print_ast_node(node->unary_op.operand, indent_level + 2);
         break;
     case NODE_BLOCK: {
-            printf("Block of %d statements\n", node->block.statements.size);
-            for (unsigned i = 0; i < node->block.statements.size; i++) {
+            printf("Block of %d statements\n", node->block.statements.num_items);
+            for (unsigned i = 0; i < node->block.statements.num_items; i++) {
                 parser_print_ast_node(node->block.statements.data[i], indent_level + 2);
             }
             break;
@@ -609,7 +610,7 @@ void parser_print_ast_node(ast_node_t *node, int indent_level) {
         parser_print_ast_node(node->func_call.callee, indent_level + 2);
         print_ast_indent(indent_level + 1);
         printf("PARAMETERS:\n");
-        for (unsigned i = 0; i < node->func_call.parameters.size; i++)
+        for (unsigned i = 0; i < node->func_call.parameters.num_items; i++)
             parser_print_ast_node(node->func_call.parameters.data[i], indent_level + 2);
         break;
     case NODE_VARIABLE_DECLARATION:

@@ -27,11 +27,47 @@ static void gen_node(ast_node_t *node);
 // Helper functions
 // *********************************************
 
-static void gen_function_call_member_expr(ast_node_t *me) {
-//     ASSERT(me->member_expr.target->type == NODE_IDENTIFIER);
-//     strview_t target_name = me->member_expr.target->identifier.name;
-//     types_get_obj_type(target_name);
-//     (strview_cmp_cstr(target_name, "
+static void gen_function_call_member_expr(ast_node_t *fc) {
+    ast_node_t *me = fc->member_expr.target;
+    ASSERT(me->member_expr.target->type == NODE_IDENTIFIER);
+    strview_t target_name = me->member_expr.target->identifier.name;
+    type_info_t *target_type = lscope_get_variable(&target_name);
+    ASSERT(target_type->is_array);
+
+    if (strview_cmp_cstr(&me->member_expr.member_name, "append")) {
+        ASSERT(fc->func_call.parameters.num_items == 1);
+        
+        // Call darray_append(darray_struct, fc->parameters[0])
+        // darray_struct goes in rcx
+        // result of parameter eval needs to be copied to the stack, then we
+        //   pass its address in rdx
+
+        // First eval the param expression
+        gen_node(fc->func_call.parameters.data[0]);
+
+        // Before we push the param to the stack, put the address of the darray
+        // in rcx. If we do it after the push, well calculate the address wrong.
+        unsigned darray_offset = sframe_get_variable_offset(&target_name);
+        asm_emit_lea(REG_RCX, REG_RSP, darray_offset);
+
+        // Now put the param on the stack and get its address in rdx
+        asm_emit_push_reg(REG_RAX);
+        asm_emit_lea(REG_RDX, REG_RSP, 0);
+
+        // Allocate 32-byte stack shadow space
+        asm_emit_stack_alloc(32);
+
+        // Put address of func to call in rax
+        asm_emit_mov_imm_64(REG_RAX, (u64)darray_append);
+
+        // call rax
+        asm_emit_call_rax();
+
+        // Deallocate the stack shadow space
+        asm_emit_stack_dealloc(32);
+
+        asm_emit_pop_reg(REG_RAX);
+    }
 }
 
 
@@ -94,7 +130,7 @@ static void gen_compare(ast_node_t *node) {
 }
 
 static void gen_block(ast_node_t *node) {
-    for (unsigned i = 0; i < node->block.statements.size; i++) {
+    for (unsigned i = 0; i < node->block.statements.num_items; i++) {
         gen_node(node->block.statements.data[i]);
     }
 }
@@ -108,9 +144,9 @@ static void gen_function_call(ast_node_t *node) {
     ASSERT(node->type == NODE_FUNCTION_CALL);
 
     // Visit each child node. Each visit will result in an integer/pointer on the stack.
-    ASSERT(node->func_call.parameters.size <= 4);
+    ASSERT(node->func_call.parameters.num_items <= 4);
     asm_reg_t dst_reg = REG_RCX;
-    for (unsigned i = 0; i < node->func_call.parameters.size; i++) {
+    for (unsigned i = 0; i < node->func_call.parameters.num_items; i++) {
         gen_node(node->func_call.parameters.data[i]);
         // todo
         // Get parameters from the stack and into registers RCX, RDX, R8, R9.
@@ -134,7 +170,7 @@ static void gen_function_call(ast_node_t *node) {
     
         break;
     case NODE_MEMBER_EXPR:
-        gen_function_call_member_expr(node->func_call.callee);
+        gen_function_call_member_expr(node);
         break;
        
     default:
@@ -151,6 +187,11 @@ static void gen_variable_declaration(ast_node_t *node) {
 
     unsigned offset = sframe_add_variable(&node->var_decl.identifier_name, num_bytes);
     asm_emit_zero_stack_range(offset, num_bytes);
+
+    if (node->var_decl.type_info.is_array) {
+        asm_emit_mov_imm_64(REG_RAX, node->var_decl.type_info.num_bytes);
+        asm_emit_mov_reg_to_stack(REG_RAX, offset);
+    }
 }
 
 static void gen_while_loop(ast_node_t *node) {

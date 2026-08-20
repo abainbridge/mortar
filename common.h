@@ -15,7 +15,7 @@
 #ifdef _MSC_VER
 #define ABORT(msg, ...) { \
     printf("Abort at %s:%d, because ", __FILE__, __LINE__); \
-    printf(msg "Press return.\n", msg, ##__VA_ARGS__); \
+    printf(msg " Press return.\n", msg, ##__VA_ARGS__); \
     if (!IsDebuggerPresent()) getchar(); \
     __debugbreak(); \
 }

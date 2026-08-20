@@ -60,7 +60,7 @@ typedef struct _ast_node_t {
         } unary_op;
 
         struct {
-            darray_t statements; // Array stores pointers to ast_node_ts
+            ast_darray_t statements; // Array stores pointers to ast_node_ts
         } block;
 
         struct {
@@ -69,7 +69,7 @@ typedef struct _ast_node_t {
 
         struct {
             struct _ast_node_t *callee;
-            darray_t parameters; // Array stores pointers to ast_node_ts
+            ast_darray_t parameters; // Array stores pointers to ast_node_ts
         } func_call;
 
         struct {

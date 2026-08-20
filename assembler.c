@@ -97,6 +97,7 @@ void asm_emit_mov_reg_to_stack(asm_reg_t src_reg, unsigned stack_offset) {
     switch (src_reg) {
     case REG_RAX:
     case REG_RCX:
+    case REG_RDX:
         // mov qword ptr [rbp + stack_offset], src_reg
         emit_bytes((u8[]){ 0x48, 0x89, 0x45 + (src_reg << 3), (i8)relative_addr }, 4);
         break;
@@ -151,6 +152,16 @@ void asm_emit_zero_stack_range(unsigned stack_offset, unsigned num_bytes) {
     default:
         ABORT("Size unsupported");
     }
+}
+
+void asm_emit_push_reg(asm_reg_t reg) {
+    u8 c[1] = { 0x50 + reg };
+    emit_bytes(c, 1);
+}
+
+void asm_emit_pop_reg(asm_reg_t reg) {
+    u8 c[1] = { 0x58 + reg };
+    emit_bytes(c, 1);
 }
 
 void asm_emit_mov_reg_reg(asm_reg_t dst_reg, asm_reg_t src_reg) {
@@ -241,6 +252,22 @@ void asm_emit_arithmetic(asm_reg_t dst_reg, asm_reg_t src_reg, TokenType operati
     
     c[2] = 0xc0 | // Mod = 11
         (REG_RCX << 3) |
-        REG_RAX;
+        REG_RAX;    // TODO: these registers should be dst_reg and src_reg
     emit_bytes(c, 3);
+}
+
+void asm_emit_lea(asm_reg_t dst_reg, asm_reg_t src_reg, u8 displacement) {
+    // Example: lea rdx, [rsp+54h]
+    //
+    // Byte(Hex)  Field Name      Description
+    // 48         REX.W Prefix    Sets 64 - bit operand size(REX.W = 1).
+    // 8D         Opcode          Specifies the LEA instruction.
+    // 54         ModR / M        Mod = 01 (8 - bit displacement follows), Reg = 010 (rdx), R / M = 100 (Use SIB byte).
+    // 24         SIB             Scale = 00 (×1), Index = 100 (None), Base = 100 (rsp).
+    // 54         Displacement    8 - bit immediate value for + 0x54 (84 decimal).
+    u8 c[5] = { 0x48, 0x8d };
+    c[2] = 0x40 + (dst_reg << 3) + 4;
+    c[3] = 0x20 + src_reg;
+    c[4] = displacement;
+    emit_bytes(c, 5);
 }

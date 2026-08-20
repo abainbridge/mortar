@@ -29,6 +29,9 @@ Differences to C:
     10. Stack variables are initialized to zero. (This isn't nothing to do with
         the grammar, but is listed here for convenience).
 
+    11. No support for bit fields.
+    
+
 EBNF help:
     [] optional
     {} repetition, none or more

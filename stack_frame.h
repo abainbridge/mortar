@@ -1,3 +1,9 @@
+// This module is use during code gen to keep track of variables that are in
+// scope. It provides information like the size, type and stack location of
+// each variable.
+
+// TODO: support more than one stack frame!
+
 #pragma once
 
 
