@@ -90,7 +90,7 @@ static void gen_assignment(ast_node_t *node) {
 
     // Copy RAX or AL to that address on the stack.
     if (type->num_bytes == 1) {
-        asm_emit_mov_reg_to_stack(REG_AL, offset);
+        asm_emit_mov_reg_to_stack(REG_AL, offset); // TODO: Can't we drop support for REG_AL and do all our work in 64-bit registers?
     }
     else {
         asm_emit_mov_reg_to_stack(REG_RAX, offset);
@@ -212,6 +212,25 @@ static void gen_while_loop(ast_node_t *node) {
     asm_patch_je(jeq_end_offset, g_assembler.binary_size);
 }
 
+static void gen_array_subscript(ast_node_t *node) {
+    ast_node_t *target = node->array_subscript.target;
+    ASSERT(target->type == NODE_IDENTIFIER);
+    type_info_t *target_type = lscope_get_variable(&target->identifier.name);
+    ASSERT(target_type->is_array);
+    unsigned target_stack_offset = sframe_get_variable_offset(&target->identifier.name);
+
+    // TODO: Add bounds checking
+
+    // Get the index we're targeting into rax.
+    gen_node(node->array_subscript.index_expr);
+
+    // Get the array's data pointer into rcx.
+    asm_emit_mov_stack_to_reg(REG_RCX, target_stack_offset + 8);
+
+    // Do rax = mem[rcx + rax * num_bytes]
+    asm_emit_indexed_load(REG_RAX, REG_RCX, REG_RAX, target_type->num_bytes);
+}
+
 static void gen_node(ast_node_t *node) {
     switch (node->type) {
     case NODE_NUMBER:
@@ -245,6 +264,9 @@ static void gen_node(ast_node_t *node) {
         gen_while_loop(node);
         break;
     case NODE_EMPTY:
+        break;
+    case NODE_ARRAY_SUBSCRIPT:
+        gen_array_subscript(node);
         break;
     default:
         ABORT("gen_node() unknown type");

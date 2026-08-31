@@ -115,7 +115,7 @@ int main() {
     run_test("{ while (0) ; }", true);
 
     // Arrays
-    run_test("{ u8[] a; a.append(6); a.append(7); }", true);
+    run_test("{ u8[] a; a.append(6); a.append(7); a[0]; }", true);
 
     // Semantic analysis tests
     run_test("{ a = 1; }", false);

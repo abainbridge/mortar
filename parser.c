@@ -523,6 +523,10 @@ void parser_free_ast(ast_node_t *node) {
         parser_free_ast(node->while_loop.block);
         parser_free_ast(node->while_loop.condition_expr);
         break;
+    case NODE_ARRAY_SUBSCRIPT:
+        parser_free_ast(node->array_subscript.index_expr);
+        parser_free_ast(node->array_subscript.target);
+        break;
     default:
         printf("Don't know how to free node type %d\n", node->type);
         ASSERT(0);

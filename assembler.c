@@ -103,7 +103,7 @@ void asm_emit_mov_reg_to_stack(asm_reg_t src_reg, unsigned stack_offset) {
         break;
     case REG_AL:
         // mov byte ptr [rbp + stack_offset], al
-        emit_bytes((u8[]){ 0x88, 0x45, (i8)relative_addr}, 3);
+        emit_bytes((u8[]){ 0x88, 0x45, (i8)relative_addr }, 3);
     }
 }
 
@@ -118,10 +118,16 @@ void asm_emit_mov_stack_to_reg(asm_reg_t dst_reg, unsigned stack_offset) {
         // mov rax, qword ptr [rbp + relative_addr]
         emit_bytes((u8[]){ 0x48, 0x8b, 0x45, (i8)relative_addr }, 4);
         break;
+    case REG_RCX:
+        // mov rcx, qword ptr [rbp + relative_addr]
+        emit_bytes((u8[]){ 0x48, 0x8b, 0x4d, (i8)relative_addr }, 4);
+        break;
     case REG_AL:
         // mov al, byte ptr [rbp + relative_addr]
         emit_bytes((u8[]){ 0xf, 0xb6, 0x45, (i8)relative_addr }, 4);
         break;
+    default:
+        ABORT("Unsupported reg.");
     }
 }
 
@@ -172,7 +178,7 @@ void asm_emit_mov_reg_reg(asm_reg_t dst_reg, asm_reg_t src_reg) {
 
 void asm_emit_mov_imm_64(asm_reg_t dst_reg, u64 val) {
     u8 c[2] = { 0x48 };
-    
+
     // todo: optimized versions for immediate that fits in 8 bits, etc.
 
     switch (dst_reg) {
@@ -183,6 +189,22 @@ void asm_emit_mov_imm_64(asm_reg_t dst_reg, u64 val) {
 
     emit_bytes(c, 2);
     emit_bytes(&val, 8);
+}
+
+// Useful for a = b[c]
+void asm_emit_indexed_load(asm_reg_t dst_reg, asm_reg_t base_reg, asm_reg_t idx_reg, unsigned num_bytes) {
+    ASSERT(num_bytes == 1);
+
+    // eg movzx eax, byte ptr [rcx + rdx]
+    u8 c[4] = {
+        0x0f, 0xb6, // Move 8-bit mem to 64-bit reg with zero extension
+        0x04,       // ModR/M Byte. 00 (Memory addressing with no displacement), 000 (src reg), 100 (SIB byte follows)
+        0x00        // SIB byte. 00 (scale=1), 000 (index reg), 000 (base reg)
+    };
+
+    c[2] |= dst_reg << 3;
+    c[3] |= (idx_reg << 3) | base_reg;
+    emit_bytes(c, 4);
 }
 
 void asm_emit_call_rax(void) {
@@ -218,7 +240,7 @@ void asm_emit_je(unsigned target_offset) {
     i64 rel_offset = (i64)target_offset - (i64)g_assembler.binary_size - 6;
     if (!fits_in_s32(rel_offset))
         ABORT("Relative offset too big");
-        
+
     rel_offset32 = (int32_t)rel_offset;
     u8 c[] = { 0x0f, 0x84 };
     emit_bytes(c, 2);
@@ -238,7 +260,7 @@ void asm_patch_je(unsigned offset_to_patch, unsigned target_offset) {
 
 void asm_emit_arithmetic(asm_reg_t dst_reg, asm_reg_t src_reg, TokenType operation) {
     u8 c[3] = { 0x48 };
-    
+
     switch (operation) {
     case TOKEN_PLUS:
         c[1] = 0x01; // ADD r/m64, r64
@@ -249,7 +271,7 @@ void asm_emit_arithmetic(asm_reg_t dst_reg, asm_reg_t src_reg, TokenType operati
     default:
         ABORT("Unknown arithmetic operation\n");
     }
-    
+
     c[2] = 0xc0 | // Mod = 11
         (REG_RCX << 3) |
         REG_RAX;    // TODO: these registers should be dst_reg and src_reg
