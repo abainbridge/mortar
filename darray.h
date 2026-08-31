@@ -24,8 +24,7 @@ void ast_darray_free(ast_darray_t *arr);
 // generated code.
 typedef struct {
     void *data;
-    unsigned item_num_bytes;
     unsigned num_items;
 } darray_t;
 
-void darray_append(darray_t *arr, void *item);
+void darray_append(darray_t *arr, void *item, unsigned item_num_bytes);

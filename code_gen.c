@@ -36,17 +36,18 @@ static void gen_function_call_member_expr(ast_node_t *fc) {
 
     if (strview_cmp_cstr(&me->member_expr.member_name, "append")) {
         ASSERT(fc->func_call.parameters.num_items == 1);
-        
+
         // Call darray_append(darray_struct, fc->parameters[0])
         // darray_struct goes in rcx
         // result of parameter eval needs to be copied to the stack, then we
         //   pass its address in rdx
+        // size of item we're appending goes in r8
 
         // First eval the param expression
         gen_node(fc->func_call.parameters.data[0]);
 
         // Before we push the param to the stack, put the address of the darray
-        // in rcx. If we do it after the push, well calculate the address wrong.
+        // in rcx. If we do it after the push, we'll calculate the address wrong.
         unsigned darray_offset = sframe_get_variable_offset(&target_name);
         asm_emit_lea(REG_RCX, REG_RSP, darray_offset);
 
@@ -59,6 +60,9 @@ static void gen_function_call_member_expr(ast_node_t *fc) {
 
         // Put address of func to call in rax
         asm_emit_mov_imm_64(REG_RAX, (u64)darray_append);
+
+        // Put size of item in r8.
+        asm_emit_mov_imm_64(REG_R8, target_type->num_bytes);
 
         // call rax
         asm_emit_call_rax();

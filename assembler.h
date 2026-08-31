@@ -11,6 +11,8 @@ typedef enum {
     REG_RDX,
     REG_RBX,
     REG_RSP,
+
+    REG_R8 = 8
 } asm_reg_t;
 
 

@@ -89,6 +89,7 @@ void asm_emit_stack_dealloc(u8 num_bytes) {
 }
 
 void asm_emit_mov_reg_to_stack(asm_reg_t src_reg, unsigned stack_offset, unsigned num_bytes) {
+    ASSERT(src_reg < REG_R8);
     i64 relative_addr = -(i64)stack_offset - (i64)num_bytes;
     if (!fits_in_s8(relative_addr))
         ABORT("Only 8-bit stack offsets are supported.");
@@ -108,6 +109,7 @@ void asm_emit_mov_reg_to_stack(asm_reg_t src_reg, unsigned stack_offset, unsigne
 }
 
 void asm_emit_mov_stack_to_reg(asm_reg_t dst_reg, unsigned stack_offset, unsigned num_bytes) {
+    ASSERT(dst_reg < REG_R8);
     i64 relative_addr = -(i64)stack_offset - (i64)num_bytes;
     if (!fits_in_s8(relative_addr))
         ABORT("Only 8-bit stack offsets are supported.");
@@ -156,31 +158,34 @@ void asm_emit_zero_stack_range(unsigned stack_offset, unsigned num_bytes) {
 }
 
 void asm_emit_push_reg(asm_reg_t reg) {
+    ASSERT(reg < REG_R8);
     u8 c[1] = { 0x50 + reg };
     emit_bytes(c, 1);
 }
 
 void asm_emit_pop_reg(asm_reg_t reg) {
+    ASSERT(reg < REG_R8);
     u8 c[1] = { 0x58 + reg };
     emit_bytes(c, 1);
 }
 
 void asm_emit_mov_reg_reg(asm_reg_t dst_reg, asm_reg_t src_reg) {
+    ASSERT(dst_reg < REG_R8);
+    ASSERT(src_reg < REG_R8);
     u8 c[3] = { 0x48, 0x89 };
     c[2] = 0xc0 | (src_reg << 3) | dst_reg; // 0xc0 = ModR/M byte: register-direct mode
     emit_bytes(c, 3);
 }
 
 void asm_emit_mov_imm_64(asm_reg_t dst_reg, u64 val) {
-    u8 c[2] = { 0x48 };
-
     // todo: optimized versions for immediate that fits in 8 bits, etc.
 
-    switch (dst_reg) {
-    case REG_RAX: c[1] = 0xb8; break;
-    case REG_RCX: c[1] = 0xb9; break;
-    default: ASSERT(0);
-    }
+    u8 c[2];
+    if (dst_reg < REG_R8)
+        c[0] = 0x48;
+    else
+        c[0] = 0x49;
+    c[1] = 0xb8 + (dst_reg & 7);
 
     emit_bytes(c, 2);
     emit_bytes(&val, 8);
@@ -189,6 +194,9 @@ void asm_emit_mov_imm_64(asm_reg_t dst_reg, u64 val) {
 // Useful for a = b[c]
 void asm_emit_indexed_load(asm_reg_t dst_reg, asm_reg_t base_reg, asm_reg_t idx_reg, unsigned num_bytes) {
     ASSERT(num_bytes == 1);
+    ASSERT(dst_reg < REG_R8);
+    ASSERT(base_reg < REG_R8);
+    ASSERT(idx_reg < REG_R8);
 
     // eg movzx eax, byte ptr [rcx + rdx]
     u8 c[4] = {
@@ -213,6 +221,8 @@ void asm_emit_ret(void) {
 }
 
 void asm_emit_cmp_reg_reg(asm_reg_t lhs_reg, asm_reg_t rhs_reg) {
+    ASSERT(lhs_reg < REG_R8);
+    ASSERT(rhs_reg < REG_R8);
     u8 c[3] = { 0x48, 0x39, 0xc0 };
     c[2] |= (lhs_reg << 3) | rhs_reg;
     emit_bytes(c, 3);
@@ -254,6 +264,8 @@ void asm_patch_je(unsigned offset_to_patch, unsigned target_offset) {
 }
 
 void asm_emit_arithmetic(asm_reg_t dst_reg, asm_reg_t src_reg, TokenType operation) {
+    ASSERT(dst_reg < REG_R8);
+    ASSERT(src_reg < REG_R8);
     u8 c[3] = { 0x48 };
 
     switch (operation) {

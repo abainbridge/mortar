@@ -27,18 +27,18 @@ void ast_darray_free(ast_darray_t* arr) {
 }
 
 
-void darray_append(darray_t *arr, void *item) {
+void darray_append(darray_t *arr, void *item, unsigned item_num_bytes) {
     // Is num_items is a power of two?
     if ((arr->num_items & (arr->num_items - 1)) == 0) {
         // Yes. Therefore we need to grow.
         unsigned new_max_items = arr->num_items * 2;
         if (arr->num_items == 0)
             new_max_items = 1;
-        arr->data = realloc(arr->data, new_max_items * arr->item_num_bytes);
+        arr->data = realloc(arr->data, new_max_items * item_num_bytes);
     }
 
-    memcpy((char*)arr->data + arr->num_items * arr->item_num_bytes, 
+    memcpy((char*)arr->data + arr->num_items * item_num_bytes, 
         item, 
-        arr->item_num_bytes);
+        item_num_bytes);
     arr->num_items++;
 }
