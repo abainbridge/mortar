@@ -89,12 +89,7 @@ static void gen_assignment(ast_node_t *node) {
     ASSERT(type);
 
     // Copy RAX or AL to that address on the stack.
-    if (type->num_bytes == 1) {
-        asm_emit_mov_reg_to_stack(REG_AL, offset); // TODO: Can't we drop support for REG_AL and do all our work in 64-bit registers?
-    }
-    else {
-        asm_emit_mov_reg_to_stack(REG_RAX, offset);
-    }
+    asm_emit_mov_reg_to_stack(REG_RAX, offset, type->num_bytes);
 }
 
 static void gen_binary_op(ast_node_t *node) {
@@ -116,10 +111,7 @@ static void gen_identifier(ast_node_t *node) {
     type_info_t *type = lscope_get_variable(&node->identifier.name);
     ASSERT(type);
     unsigned offset = sframe_get_variable_offset(&node->identifier.name);
-    if (type->num_bytes == 1)
-        asm_emit_mov_stack_to_reg(REG_AL, offset);
-    else
-        asm_emit_mov_stack_to_reg(REG_RAX, offset);
+    asm_emit_mov_stack_to_reg(REG_RAX, offset, type->num_bytes);
 }
 
 static void gen_compare(ast_node_t *node) {
@@ -190,7 +182,7 @@ static void gen_variable_declaration(ast_node_t *node) {
 
     if (node->var_decl.type_info.is_array) {
         asm_emit_mov_imm_64(REG_RAX, node->var_decl.type_info.num_bytes);
-        asm_emit_mov_reg_to_stack(REG_RAX, offset);
+        asm_emit_mov_reg_to_stack(REG_RAX, offset, node->var_decl.type_info.num_bytes);
     }
 }
 
@@ -225,7 +217,7 @@ static void gen_array_subscript(ast_node_t *node) {
     gen_node(node->array_subscript.index_expr);
 
     // Get the array's data pointer into rcx.
-    asm_emit_mov_stack_to_reg(REG_RCX, target_stack_offset + 8);
+    asm_emit_mov_stack_to_reg(REG_RCX, target_stack_offset + 8, sizeof(u64));
 
     // Do rax = mem[rcx + rax * num_bytes]
     asm_emit_indexed_load(REG_RAX, REG_RCX, REG_RAX, target_type->num_bytes);

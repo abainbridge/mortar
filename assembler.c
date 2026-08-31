@@ -88,46 +88,41 @@ void asm_emit_stack_dealloc(u8 num_bytes) {
     emit_bytes(c, 4);
 }
 
-void asm_emit_mov_reg_to_stack(asm_reg_t src_reg, unsigned stack_offset) {
-    i64 num_bytes = (src_reg == REG_AL ? 1 : 8);
-    i64 relative_addr = -(i64)stack_offset - num_bytes;
+void asm_emit_mov_reg_to_stack(asm_reg_t src_reg, unsigned stack_offset, unsigned num_bytes) {
+    i64 relative_addr = -(i64)stack_offset - (i64)num_bytes;
     if (!fits_in_s8(relative_addr))
-        ABORT("Only 8-bit stack offsets are supported");
+        ABORT("Only 8-bit stack offsets are supported.");
 
-    switch (src_reg) {
-    case REG_RAX:
-    case REG_RCX:
-    case REG_RDX:
-        // mov qword ptr [rbp + stack_offset], src_reg
+    switch (num_bytes) {
+    case 8:
+        // eg mov qword ptr [rbp + stack_offset], src_reg
         emit_bytes((u8[]){ 0x48, 0x89, 0x45 + (src_reg << 3), (i8)relative_addr }, 4);
         break;
-    case REG_AL:
-        // mov byte ptr [rbp + stack_offset], al
-        emit_bytes((u8[]){ 0x88, 0x45, (i8)relative_addr }, 3);
+    case 1:
+        // eg mov byte ptr [rbp + stack_offset], al
+        emit_bytes((u8[]){ 0x88, 0x45 + (src_reg << 3), (i8)relative_addr }, 3);
+        break;
+    default:
+        ABORT("Unsupported reg width.");
     }
 }
 
-void asm_emit_mov_stack_to_reg(asm_reg_t dst_reg, unsigned stack_offset) {
-    i64 num_bytes = (dst_reg == REG_AL ? 1 : 8);
-    i64 relative_addr = -(i64)stack_offset - num_bytes;
+void asm_emit_mov_stack_to_reg(asm_reg_t dst_reg, unsigned stack_offset, unsigned num_bytes) {
+    i64 relative_addr = -(i64)stack_offset - (i64)num_bytes;
     if (!fits_in_s8(relative_addr))
-        ABORT("Only 8-bit stack offsets are supported");
+        ABORT("Only 8-bit stack offsets are supported.");
 
-    switch (dst_reg) {
-    case REG_RAX:
-        // mov rax, qword ptr [rbp + relative_addr]
-        emit_bytes((u8[]){ 0x48, 0x8b, 0x45, (i8)relative_addr }, 4);
+    switch (num_bytes) {
+    case 8:
+        // eg mov rax, qword ptr [rbp + relative_addr]
+        emit_bytes((u8[]){ 0x48, 0x8b, 0x45 + (dst_reg << 3), (i8)relative_addr }, 4);
         break;
-    case REG_RCX:
-        // mov rcx, qword ptr [rbp + relative_addr]
-        emit_bytes((u8[]){ 0x48, 0x8b, 0x4d, (i8)relative_addr }, 4);
-        break;
-    case REG_AL:
-        // mov al, byte ptr [rbp + relative_addr]
-        emit_bytes((u8[]){ 0xf, 0xb6, 0x45, (i8)relative_addr }, 4);
+    case 1:
+        // eg mov al, byte ptr [rbp + relative_addr]
+        emit_bytes((u8[]){ 0xf, 0xb6, 0x45 + (dst_reg << 3), (i8)relative_addr }, 4);
         break;
     default:
-        ABORT("Unsupported reg.");
+        ABORT("Unsupported reg width.");
     }
 }
 
