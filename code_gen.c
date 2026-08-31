@@ -183,11 +183,6 @@ static void gen_variable_declaration(ast_node_t *node) {
 
     unsigned offset = sframe_add_variable(&node->var_decl.identifier_name, num_bytes);
     asm_emit_zero_stack_range(offset, num_bytes);
-
-    if (node->var_decl.type_info.is_array) {
-        asm_emit_mov_imm_64(REG_RAX, node->var_decl.type_info.num_bytes);
-        asm_emit_mov_reg_to_stack(REG_RAX, offset, node->var_decl.type_info.num_bytes);
-    }
 }
 
 static void gen_while_loop(ast_node_t *node) {
