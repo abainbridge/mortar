@@ -53,7 +53,7 @@ static void gen_function_call_member_expr(ast_node_t *fc) {
 
         // Now put the param on the stack and get its address in rdx
         asm_emit_push_reg(REG_RAX);
-        asm_emit_lea(REG_RDX, REG_RSP, 0);
+        asm_emit_mov_reg_reg(REG_RDX, REG_RSP);
 
         // Allocate 32-byte stack shadow space
         asm_emit_stack_alloc(32);
