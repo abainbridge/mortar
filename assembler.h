@@ -45,6 +45,7 @@ void asm_emit_pop_reg(asm_reg_t reg);
 void asm_emit_mov_reg_reg(asm_reg_t dst_reg, asm_reg_t src_reg);
 void asm_emit_mov_imm_64(asm_reg_t dst_reg, u64 val);
 void asm_emit_indexed_load(asm_reg_t dst_reg, asm_reg_t base_reg, asm_reg_t idx_reg, unsigned num_bytes);
+void asm_emit_indexed_store(asm_reg_t src_reg, asm_reg_t base_reg, asm_reg_t idx_reg, unsigned num_bytes);
 
 // Function calls
 void asm_emit_call_rax(void);

@@ -297,10 +297,16 @@ error:
 }
 
 static ast_node_t *parse_assignment(ast_node_t *left) {
-    if (left->type != NODE_IDENTIFIER)
-        return report_error("LHS of assignment must be a variable.", &left->token);
-    if (!lscope_get_variable(&left->identifier.name))
-        return report_error("Unknown identifier ", &left->token);
+    if (left->type == NODE_IDENTIFIER) {
+        if (!lscope_get_variable(&left->identifier.name))
+            return report_error("Unknown identifier ", &left->token);
+    }
+    else if (left->type == NODE_ARRAY_SUBSCRIPT) {
+        if (!lscope_get_variable(&left->array_subscript.target->identifier.name))
+            return report_error("Unknown array ", &left->token);
+    }
+    else 
+        return report_error("LHS of assignment must be a variable or array subscript.", &left->token);
 
     ASSERT(current_token.type == TOKEN_ASSIGN);
     Token assign_token = current_token;

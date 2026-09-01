@@ -225,6 +225,25 @@ void asm_emit_indexed_load(asm_reg_t dst_reg, asm_reg_t base_reg, asm_reg_t idx_
     }
 }
 
+// Useful for a[b] = c
+void asm_emit_indexed_store(asm_reg_t src_reg, asm_reg_t base_reg, asm_reg_t idx_reg, unsigned num_bytes) {
+    ASSERT(num_bytes == 1);
+    ASSERT(src_reg < REG_R8);
+    ASSERT(base_reg < REG_R8);
+    ASSERT(idx_reg < REG_R8);
+
+    // mov byte ptr[rcx + rax], al
+    u8 c[3] = {
+        0x88,   // Move 8-bit reg to 8-bit reg or mem
+        0x04,   // ModR/M Byte. 00 (Memory addressing with no displacement), 000 (src reg), 100 (SIB byte follows)
+        0x00    // SIB byte. 00 (scale=1), 000 (index reg), 000 (base reg)
+    };
+
+    c[1] |= src_reg << 3;
+    c[2] |= (idx_reg << 3) | base_reg;
+    emit_bytes(c, 3);
+}
+
 void asm_emit_call_rax(void) {
     u8 c[] = { 0xff, 0xd0 };
     emit_bytes(c, 2);

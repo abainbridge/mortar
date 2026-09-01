@@ -17,10 +17,13 @@
 // result is ultimately always written to rax. Unary operations read input 
 // from rax. Binary operations read inputs from rax and rcx.
 //
+// Code gen for array subscripts puts the address of the item in rdx.
+//
 // Everything is promoted to u64 before use in the expression evaluation.
 
 
 static void gen_node(ast_node_t *node);
+static type_info_t *gen_get_array_subscript_addr(ast_node_t *node);
 
 
 // *********************************************
@@ -80,20 +83,36 @@ static void gen_function_call_member_expr(ast_node_t *fc) {
 // *********************************************
 
 static void gen_assignment(ast_node_t *node) {
+    // Evaluate RHS into rax.
     ast_node_t *right = node->assignment.right;
     gen_node(right);
 
-    // Get address of LHS
     ast_node_t *left = node->assignment.left;
-    ASSERT(left->type == NODE_IDENTIFIER);
-    unsigned offset = sframe_get_variable_offset(&left->identifier.name);
+    if (left->type == NODE_IDENTIFIER) {
+        // Get address of LHS.
+        unsigned offset = sframe_get_variable_offset(&left->identifier.name);
 
-    // Get type of LHS
-    type_info_t *type = lscope_get_variable(&left->identifier.name);
-    ASSERT(type);
+        // Get type of LHS.
+        type_info_t *type = lscope_get_variable(&left->identifier.name);
+        ASSERT(type);
 
-    // Copy RAX or AL to that address on the stack.
-    asm_emit_mov_reg_to_stack(REG_RAX, offset, type->num_bytes);
+        // Copy RAX to that address on the stack.
+        asm_emit_mov_reg_to_stack(REG_RAX, offset, type->num_bytes);
+    }
+    else if (left->type == NODE_ARRAY_SUBSCRIPT) {
+        asm_emit_push_reg(REG_RAX);
+
+        // Get array base in rcx and index in rdx.
+        type_info_t *type = gen_get_array_subscript_addr(left);
+
+        asm_emit_pop_reg(REG_RAX);
+
+        // Store rax in the array item.
+        asm_emit_indexed_store(REG_RAX, REG_RCX, REG_RDX, type->num_bytes);
+    }
+    else {
+        ABORT("LHS of assignment must be either an identifier or an array subscript.");
+    }
 }
 
 static void gen_binary_op(ast_node_t *node) {
@@ -203,7 +222,8 @@ static void gen_while_loop(ast_node_t *node) {
     asm_patch_je(jeq_end_offset, g_assembler.binary_size);
 }
 
-static void gen_array_subscript(ast_node_t *node) {
+// Gets array base address in rdx and index in rcx.
+static type_info_t *gen_get_array_subscript_addr(ast_node_t *node) {
     ast_node_t *target = node->array_subscript.target;
     ASSERT(target->type == NODE_IDENTIFIER);
     type_info_t *target_type = lscope_get_variable(&target->identifier.name);
@@ -212,11 +232,18 @@ static void gen_array_subscript(ast_node_t *node) {
 
     // TODO: Add bounds checking
 
-    // Get the index we're targeting into rax.
+    // Get the index we're targeting into rdx.
     gen_node(node->array_subscript.index_expr);
+    asm_emit_mov_reg_reg(REG_RDX, REG_RAX);
 
     // Get the array's data pointer into rcx.
     asm_emit_mov_stack_to_reg(REG_RCX, target_stack_offset + 8, sizeof(u64));
+
+    return target_type;
+}
+
+static void gen_array_subscript_read(ast_node_t *node) {
+    type_info_t *target_type = gen_get_array_subscript_addr(node);
 
     // Do rax = mem[rcx + rax * num_bytes]
     asm_emit_indexed_load(REG_RAX, REG_RCX, REG_RAX, target_type->num_bytes);
@@ -257,7 +284,7 @@ static void gen_node(ast_node_t *node) {
     case NODE_EMPTY:
         break;
     case NODE_ARRAY_SUBSCRIPT:
-        gen_array_subscript(node);
+        gen_array_subscript_read(node);
         break;
     default:
         ABORT("gen_node() unknown type");
