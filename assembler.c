@@ -193,21 +193,36 @@ void asm_emit_mov_imm_64(asm_reg_t dst_reg, u64 val) {
 
 // Useful for a = b[c]
 void asm_emit_indexed_load(asm_reg_t dst_reg, asm_reg_t base_reg, asm_reg_t idx_reg, unsigned num_bytes) {
-    ASSERT(num_bytes == 1);
     ASSERT(dst_reg < REG_R8);
     ASSERT(base_reg < REG_R8);
     ASSERT(idx_reg < REG_R8);
 
-    // eg movzx eax, byte ptr [rcx + rdx]
-    u8 c[4] = {
-        0x0f, 0xb6, // Move 8-bit mem to 64-bit reg with zero extension
-        0x04,       // ModR/M Byte. 00 (Memory addressing with no displacement), 000 (src reg), 100 (SIB byte follows)
-        0x00        // SIB byte. 00 (scale=1), 000 (index reg), 000 (base reg)
-    };
+    if (num_bytes == 1) {
+        // eg movzx eax, byte ptr [rcx + rdx]
+        u8 c[4] = {
+            0x0f, 0xb6, // Move 8-bit mem to 64-bit reg with zero extension
+            0x04,       // ModR/M Byte. 00 (Memory addressing with no displacement), 000 (src reg), 100 (SIB byte follows)
+            0x00        // SIB byte. 00 (scale=1), 000 (index reg), 000 (base reg)
+        };
 
-    c[2] |= dst_reg << 3;
-    c[3] |= (idx_reg << 3) | base_reg;
-    emit_bytes(c, 4);
+        c[2] |= dst_reg << 3;
+        c[3] |= (idx_reg << 3) | base_reg;
+        emit_bytes(c, 4);
+    }
+    else {
+        ASSERT(num_bytes == 8);
+        // eg mov rax, qword ptr [rcx + rdx]
+        u8 c[4] = {
+            0x48,   // 64-bit operands
+            0x8b,   // mov opcode
+            0x04,   // ModR/M Byte. 00 (Memory addressing with no displacement), 000 (src reg), 100 (SIB byte follows)
+            0x00    // SIB byte
+        };
+
+        c[2] |= dst_reg << 3;
+        c[3] |= (idx_reg << 3) | base_reg;
+        emit_bytes(c, 4);
+    }
 }
 
 void asm_emit_call_rax(void) {
