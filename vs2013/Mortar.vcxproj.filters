@@ -13,6 +13,7 @@
     <ClCompile Include="..\code_gen.c" />
     <ClCompile Include="..\lexical_scope.c" />
     <ClCompile Include="..\time.c" />
+    <ClCompile Include="..\runner.c" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\parser.h" />
@@ -27,5 +28,6 @@
     <ClInclude Include="..\code_gen.h" />
     <ClInclude Include="..\lexical_scope.h" />
     <ClInclude Include="..\time.h" />
+    <ClInclude Include="..\runner.h" />
   </ItemGroup>
 </Project>

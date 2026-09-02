@@ -154,6 +154,7 @@
     <ClCompile Include="..\lexical_scope.c" />
     <ClCompile Include="..\parser.c" />
     <ClCompile Include="..\main.c" />
+    <ClCompile Include="..\runner.c" />
     <ClCompile Include="..\stack_frame.c" />
     <ClCompile Include="..\strview.c" />
     <ClCompile Include="..\time.c" />
@@ -168,6 +169,7 @@
     <ClInclude Include="..\hash_table.h" />
     <ClInclude Include="..\lexical_scope.h" />
     <ClInclude Include="..\parser.h" />
+    <ClInclude Include="..\runner.h" />
     <ClInclude Include="..\stack_frame.h" />
     <ClInclude Include="..\strview.h" />
     <ClInclude Include="..\time.h" />

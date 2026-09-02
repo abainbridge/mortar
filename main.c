@@ -2,13 +2,11 @@
 #include "assembler.h"
 #include "code_gen.h"
 #include "parser.h"
+#include "runner.h"
 #include "time.h"
 
 // Standard headers
 #include <stdio.h>
-
-
-typedef int(*two_in_one_out)(int, int);
 
 
 static void print_with_line_numbers(char const *str) {
@@ -45,15 +43,12 @@ static void run_test(char const *source_code, bool expect_success) {
     printf("\n### Abstract Syntax Tree\n");
     parser_print_ast_node(ast, 0);
 
-    two_in_one_out funcPtr;
     code_gen(ast);
-
-    funcPtr = (two_in_one_out)g_assembler.binary;
+    double start = get_time();
+    int result = mortar_run(g_assembler.binary, g_assembler.binary_size);
+    double duration = get_time() - start;
 
     printf("\n### Output\n");
-    double start = get_time();
-    int result = funcPtr(1, 2);
-    double duration = get_time() - start;
 
     printf("\n### Return value and duration\n");
     printf("    %d %.3fms\n", result, duration * 1e3);
@@ -69,6 +64,8 @@ end:
 
     puts("-----------------------------\n");
 }
+
+
 
 int main() {
     //

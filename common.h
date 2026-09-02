@@ -23,7 +23,7 @@
 // The std library assert() function causes VS 21013 to show two dialogs you
 // have to click through in order to get to the debugger. This macro reduces
 // that to one. It also makes asserts work in release builds.
-int IsDebuggerPresent(void);
+__declspec(dllimport) int IsDebuggerPresent(void);
 #define ASSERT(x) if (!(x)) { \
     printf("Assert failed. %s:%d. Press return.\n", __FILE__, __LINE__); \
 if (!IsDebuggerPresent()) getchar(); __debugbreak(); }
