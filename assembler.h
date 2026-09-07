@@ -52,6 +52,7 @@ void asm_emit_call_rax(void);
 void asm_emit_ret(void);
 
 // Comparisons
+void asm_emit_test_reg_is_zero(asm_reg_t reg);
 void asm_emit_cmp_reg_reg(asm_reg_t lhs_reg, asm_reg_t rhs_reg);
 
 // Jumps

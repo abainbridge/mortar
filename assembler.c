@@ -278,6 +278,14 @@ void asm_emit_cmp_reg_reg(asm_reg_t lhs_reg, asm_reg_t rhs_reg) {
     emit_bytes(c, 3);
 }
 
+void asm_emit_test_reg_is_zero(asm_reg_t reg) {
+    ASSERT(reg < REG_R8);
+    // We use "test reg, reg" rather than "cmp reg, 0" because it is 1 byte shorter.
+    u8 c[3] = { 0x48, 0x85, 0xc0 };
+    c[2] |= (reg << 3) | reg;
+    emit_bytes(c, 3);
+}
+
 void asm_emit_jmp_imm(unsigned target_offset) {
     int32_t rel_offset32; // VS2013 needs this to be here.
     i64 rel_offset = (i64)target_offset - (i64)g_assembler.binary_size - 5;

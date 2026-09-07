@@ -210,7 +210,7 @@ static void gen_while_loop(ast_node_t *node) {
     gen_node(node->while_loop.condition_expr);
 
     // Expression eval will leave result in RAX, so we need to test if RAX is zero.
-    asm_emit_cmp_reg_reg(REG_RAX, REG_RAX);
+    asm_emit_test_reg_is_zero(REG_RAX);
 
     unsigned jeq_end_offset = g_assembler.binary_size;
     asm_emit_je(0);
