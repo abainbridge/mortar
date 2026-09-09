@@ -73,5 +73,5 @@ needs.
 
 --------------
 
-* The "hundreds of kbytes" figure includes the portion of the C standard
+\* The "hundreds of kbytes" figure includes the portion of the C standard
 library that MicroPython depends on that otherwise my Text Editor would not.
