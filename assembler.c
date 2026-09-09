@@ -27,7 +27,7 @@ static bool fits_in_s8(i64 val) {
 }
 
 static bool fits_in_s32(i64 val) {
-    return (val < INT32_MAX || val >= INT32_MIN);
+    return (val <= INT32_MAX && val >= INT32_MIN);
 }
 
 void asm_init(void) {
@@ -131,7 +131,7 @@ void asm_emit_mov_stack_to_reg(asm_reg_t dst_reg, unsigned stack_offset, unsigne
 void asm_emit_zero_stack_range(unsigned stack_offset, unsigned num_bytes) {
     i64 relative_addr = -(i64)stack_offset - (i64)num_bytes;
     if (!fits_in_s8(relative_addr))
-        ABORT("Only 8-bit stack offsets are supported");
+        ABORT("Only 8-bit stack offsets are supported.");
 
     switch (num_bytes) {
     case 1:
@@ -153,7 +153,7 @@ void asm_emit_zero_stack_range(unsigned stack_offset, unsigned num_bytes) {
         emit_bytes((u8[]){ 0xf3, 0x0f, 0x7f, 0x45, (i8)relative_addr }, 5);
         break;
     default:
-        ABORT("Size unsupported");
+        ABORT("Size unsupported.");
     }
 }
 
@@ -290,7 +290,7 @@ void asm_emit_jmp_imm(unsigned target_offset) {
     int32_t rel_offset32; // VS2013 needs this to be here.
     i64 rel_offset = (i64)target_offset - (i64)g_assembler.binary_size - 5;
     if (!fits_in_s32(rel_offset))
-        ABORT("Relative offset too big");
+        ABORT("Relative offset too big.");
 
     rel_offset32 = (int32_t)rel_offset;
     u8 c[] = { 0xe9 };
@@ -302,7 +302,7 @@ void asm_emit_je(unsigned target_offset) {
     int32_t rel_offset32; // VS2013 needs this to be here.
     i64 rel_offset = (i64)target_offset - (i64)g_assembler.binary_size - 6;
     if (!fits_in_s32(rel_offset))
-        ABORT("Relative offset too big");
+        ABORT("Relative offset too big.");
 
     rel_offset32 = (int32_t)rel_offset;
     u8 c[] = { 0x0f, 0x84 };
@@ -315,7 +315,7 @@ void asm_patch_je(unsigned offset_to_patch, unsigned target_offset) {
     i64 rel_offset = (i64)target_offset - (i64)offset_to_patch - 6;
     u8 *c = g_assembler.binary + offset_to_patch;
     if (!fits_in_s32(rel_offset))
-        ABORT("Relative offset too big");
+        ABORT("Relative offset too big.");
 
     rel_offset32 = (int32_t)rel_offset;
     memcpy(&c[2], &rel_offset32, 4);
@@ -334,7 +334,7 @@ void asm_emit_arithmetic(asm_reg_t dst_reg, asm_reg_t src_reg, TokenType operati
         c[1] = 0x29;
         break;
     default:
-        ABORT("Unknown arithmetic operation\n");
+        ABORT("Unknown arithmetic operation.");
     }
 
     c[2] = 0xc0 | // Mod = 11
