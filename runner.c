@@ -8,11 +8,8 @@
 #include <windows.h>
 
 // Standard headers
-#include <setjmp.h>
 #include <stdio.h>
 
-
-typedef int(*two_in_one_out)(int, int);
 
 typedef union {
     struct {
@@ -39,15 +36,19 @@ typedef struct {
     jit_unwind_info_t unwind_info;
 } jit_meta_data_t;
 
+typedef struct _unwind_state_t {
+    void* host_rsp;       // Saved host RSP before entering JIT
+    void* host_rbp;       // Saved host RBP before entering JIT
+} unwind_state_t;
 
-static jmp_buf g_long_jump_buffer;
+
+static unwind_state_t s_unwind_state;
+unwind_state_t *g_unwind_state = &s_unwind_state;
+u8 g_runtime_exception_code;
 
 
-// Called from Mortar generated code.
-// void mortar_panic(const char *msg) {
-//     printf("Mortar Runtime Error: %s\n", msg);
-//     longjmp(g_long_jump_buffer, 1); // Jump back to setjmp
-// }
+int runner_enter_jit(void *binary);
+
 
 static void register_jit_func_for_debuggers(void* code_address, DWORD code_size) {
     static jit_meta_data_t *s_jit_func_meta = NULL;
@@ -90,18 +91,8 @@ static void register_jit_func_for_debuggers(void* code_address, DWORD code_size)
     RtlAddFunctionTable(&s_jit_func_meta->func_entry, 1, (ULONG_PTR)code_address);
 }
 
-int mortar_run(u8 *the_binary, unsigned num_bytes) {
+int runner_run(u8 *the_binary, unsigned num_bytes) {
+    g_runtime_exception_code = RUNNER_EXCEPTION_NONE;
     register_jit_func_for_debuggers(the_binary, num_bytes);
-    int status = setjmp(g_long_jump_buffer);
-
-    if (status == 0) {
-        two_in_one_out funcPtr = (two_in_one_out)the_binary;
-        return funcPtr(1, 2);
-    }
-    else {
-        // When longjmp is called, execution returns HERE as if setjmp returned 'status'
-        printf("\nCaught exception/error via longjmp! Return code: %d\n", status);
-    }
-    
-    return 0;
+    return runner_enter_jit(the_binary);
 }

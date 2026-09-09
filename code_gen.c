@@ -6,6 +6,7 @@
 #include "common.h"
 #include "lexical_scope.h"
 #include "parser.h"
+#include "runner.h"
 #include "stack_frame.h"
 #include "types.h"
 
@@ -230,11 +231,13 @@ static type_info_t *gen_get_array_subscript_addr(ast_node_t *node) {
     ASSERT(target_type->is_array);
     unsigned target_stack_offset = sframe_get_variable_offset(&target->identifier.name);
 
-    // TODO: Add bounds checking
-
     // Get the index we're targeting into rdx.
     gen_node(node->array_subscript.index_expr);
     asm_emit_mov_reg_reg(REG_RDX, REG_RAX);
+
+    // Bounds checking
+    asm_emit_cmp_rdx_stack_value(target_stack_offset + 8);
+    asm_emit_jae_imm(g_assembler.out_of_bounds_thunk_offset);
 
     // Get the array's data pointer into rcx.
     asm_emit_mov_stack_to_reg(REG_RCX, target_stack_offset + 8, sizeof(u64));
@@ -295,9 +298,24 @@ void code_gen(ast_node_t *ast) {
     asm_init();
     sframe_init();
 
-    unsigned start_of_code = g_assembler.binary_size;
+    // First output the bounds check failure thunk. The bounds check failure 
+    // handling routine is implemented in runner_asm.asm. As a result, it is
+    // put at an address (by the linker/loader) that is typically a long way
+    // from the JIT generated code. This is a problem because it might be too
+    // far away to be representable in a 32-bit immediate. x64 doesn't support
+    // jumps to a 64-bit immediate. So, we put a long jump to the bounds check
+    // fail handler at the start of the JIT code and then make the JIT code
+    // jump there instead.
+    g_assembler.out_of_bounds_thunk_offset = g_assembler.binary_size;
+    asm_emit_mov_imm_64(REG_RAX, (u64)runner_handle_bounds_check_fail);
+    asm_emit_jmp_rax();
+
+    // Generate code from the AST. This will appear directly after the above
+    // thunk in memory.
+    g_assembler.entry_point = g_assembler.all_the_code + g_assembler.binary_size;
+    unsigned entry_point_offset = g_assembler.binary_size;
     asm_emit_func_entry();
     gen_node(ast);
-    asm_patch_func_entry(start_of_code, sframe_get_size());
+    asm_patch_func_entry(entry_point_offset, sframe_get_size());
     asm_emit_func_exit();
 }

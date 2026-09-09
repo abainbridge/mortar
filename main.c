@@ -45,8 +45,14 @@ static void run_test(char const *source_code, bool expect_success) {
 
     code_gen(ast);
     double start = get_time();
-    int result = mortar_run(g_assembler.binary, g_assembler.binary_size);
+    int result = runner_run(g_assembler.entry_point, g_assembler.binary_size);
     double duration = get_time() - start;
+
+    if (g_runtime_exception_code == RUNNER_EXCEPTION_OUT_OF_BOUNDS) {
+        printf("Out of bounds exception\n");
+        success = false;
+        goto end;
+    }
 
     printf("\n### Output\n");
 
@@ -64,7 +70,6 @@ end:
 
     puts("-----------------------------\n");
 }
-
 
 
 int main() {
@@ -99,7 +104,7 @@ int main() {
     run_test("{ u8 ; }", false);
 
     // Assignment
-    run_test("{ u8 a; a = 1; }", true);
+    run_test("{ u8 a; a = 2; }", true);
     run_test("{ u8 a; a == a = 1; }", false);
     run_test("{ u8 a; 1 = a; }", false);
     run_test("{ u8 a; a = a = 2; }", false);
@@ -116,6 +121,8 @@ int main() {
     run_test("{ u64[] a; a.append(1234); a[0]; }", true);
     run_test("{ u8[] a; a.append(6); a[0] = 2; }", true);
     run_test("{ u64[] a; a.append(6); a.append(7); a[1] = 2; }", true);
+    run_test("{ u8[] a; a[0]; }", false);
+    run_test("{ u8[] a; a[0] = 2; }", false);
 
     // Semantic analysis tests
     run_test("{ a = 1; }", false);

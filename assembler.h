@@ -17,7 +17,9 @@ typedef enum {
 
 
 typedef struct {
-    u8 *binary;
+    u8 *all_the_code;
+    u32 out_of_bounds_thunk_offset; // Index into all_the_code
+    u8 *entry_point;
     unsigned binary_size;
 } assembler_t;
 
@@ -54,11 +56,14 @@ void asm_emit_ret(void);
 // Comparisons
 void asm_emit_test_reg_is_zero(asm_reg_t reg);
 void asm_emit_cmp_reg_reg(asm_reg_t lhs_reg, asm_reg_t rhs_reg);
+void asm_emit_cmp_rdx_stack_value(unsigned stack_offset);
 
 // Jumps
 void asm_emit_jmp_imm(unsigned target_offset);
 void asm_emit_je(unsigned target_offset);
 void asm_patch_je(unsigned offset_to_patch, unsigned target_offset);
+void asm_emit_jae_imm(unsigned target_offset);
+void asm_emit_jmp_rax(void);
 
 // Arithmetic/logic
 void asm_emit_arithmetic(asm_reg_t dst_reg, asm_reg_t src_reg, TokenType operation);

@@ -30,4 +30,7 @@
     <ClInclude Include="..\time.h" />
     <ClInclude Include="..\runner.h" />
   </ItemGroup>
+  <ItemGroup>
+    <MASM Include="..\runner_asm.asm" />
+  </ItemGroup>
 </Project>

@@ -31,8 +31,8 @@ static bool fits_in_s32(i64 val) {
 }
 
 void asm_init(void) {
-    if (!g_assembler.binary) {
-        g_assembler.binary = VirtualAlloc(NULL, 0x1000,
+    if (!g_assembler.all_the_code) {
+        g_assembler.all_the_code = VirtualAlloc(NULL, 0x1000,
             MEM_COMMIT | MEM_RESERVE,
             PAGE_EXECUTE_READWRITE);
     }
@@ -41,7 +41,7 @@ void asm_init(void) {
 }
 
 static void emit_bytes(void *bytes, unsigned num_bytes) {
-    u8 *o = g_assembler.binary + g_assembler.binary_size;
+    u8 *o = g_assembler.all_the_code + g_assembler.binary_size;
     memcpy(o, bytes, num_bytes);
     g_assembler.binary_size += num_bytes;
 }
@@ -67,7 +67,7 @@ void asm_emit_func_entry(void) {
 }
 
 void asm_patch_func_entry(unsigned start_of_code, unsigned stack_frame_num_bytes) {
-    u32 *c = (u32 *)(g_assembler.binary + start_of_code + 7);
+    u32 *c = (u32 *)(g_assembler.all_the_code + start_of_code + 7);
     *c = stack_frame_num_bytes;
 }
 
@@ -278,6 +278,18 @@ void asm_emit_cmp_reg_reg(asm_reg_t lhs_reg, asm_reg_t rhs_reg) {
     emit_bytes(c, 3);
 }
 
+void asm_emit_cmp_rdx_stack_value(unsigned stack_offset) {
+    if (!fits_in_s8(stack_offset))
+        ABORT("Relative offset too big.");
+    u8 c[5] = {
+        0x48, // 64-bit operand
+        0x3b, // CMP r64, r/m64
+        0x54, 0x24 // [rsp] addressing via ModR/M + SIB
+    };
+    c[4] = stack_offset;
+    emit_bytes(c, 5);
+}
+
 void asm_emit_test_reg_is_zero(asm_reg_t reg) {
     ASSERT(reg < REG_R8);
     // We use "test reg, reg" rather than "cmp reg, 0" because it is 1 byte shorter.
@@ -313,12 +325,29 @@ void asm_emit_je(unsigned target_offset) {
 void asm_patch_je(unsigned offset_to_patch, unsigned target_offset) {
     int32_t rel_offset32; // VS2013 needs this to be here.
     i64 rel_offset = (i64)target_offset - (i64)offset_to_patch - 6;
-    u8 *c = g_assembler.binary + offset_to_patch;
+    u8 *c = g_assembler.all_the_code + offset_to_patch;
     if (!fits_in_s32(rel_offset))
         ABORT("Relative offset too big.");
 
     rel_offset32 = (int32_t)rel_offset;
     memcpy(&c[2], &rel_offset32, 4);
+}
+
+void asm_emit_jae_imm(unsigned target_offset) {
+    int32_t rel_offset32; // VS2013 needs this to be here.
+    i64 rel_offset = (i64)target_offset - (i64)g_assembler.binary_size - 6;
+    if (!fits_in_s32(rel_offset))
+        ABORT("Relative offset too big.");
+
+    rel_offset32 = (int32_t)rel_offset;
+    u8 c[] = { 0x0f, 0x83 };
+    emit_bytes(c, 2);
+    emit_bytes(&rel_offset32, 4);
+}
+
+void asm_emit_jmp_rax(void) {
+    u8 c[2] = { 0xff, 0xe0 };
+    emit_bytes(c, 2);
 }
 
 void asm_emit_arithmetic(asm_reg_t dst_reg, asm_reg_t src_reg, TokenType operation) {
