@@ -19,7 +19,7 @@ interpret that. This requires the following steps:
 
 1. Design a bytecode.
 2. Write a compiler.
-3. Write an interpretor.
+3. Write an interpreter.
 
 It seems like it would be simpler to not bother with 1 and 3 and instead use
 machine code as the bytecode. A side benefit is that programs will run faster.
