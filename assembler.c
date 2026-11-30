@@ -4,6 +4,11 @@
 // This project's headers
 #include "common.h"
 
+// Platform headers
+#ifndef _WIN32
+#include <sys/mman.h>
+#endif
+
 // Standard headers
 #include <limits.h>
 #include <stdbool.h>
@@ -32,9 +37,15 @@ static bool fits_in_s32(i64 val) {
 
 void asm_init(void) {
     if (!g_assembler.all_the_code) {
-        g_assembler.all_the_code = VirtualAlloc(NULL, 0x1000,
-            MEM_COMMIT | MEM_RESERVE,
-            PAGE_EXECUTE_READWRITE);
+        #ifdef _WIN32
+            g_assembler.all_the_code = VirtualAlloc(NULL, 0x1000,
+                MEM_COMMIT | MEM_RESERVE,
+                PAGE_EXECUTE_READWRITE);
+        #else
+            g_assembler.all_the_code = mmap(NULL, 0x1000,
+                PROT_READ | PROT_WRITE | PROT_EXEC,
+                MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+        #endif
     }
 
     g_assembler.binary_size = 0;
@@ -379,7 +390,7 @@ void asm_emit_lea(asm_reg_t dst_reg, asm_reg_t src_reg, u8 displacement) {
     // 48         REX.W Prefix    Sets 64 - bit operand size(REX.W = 1).
     // 8D         Opcode          Specifies the LEA instruction.
     // 54         ModR / M        Mod = 01 (8 - bit displacement follows), Reg = 010 (rdx), R / M = 100 (Use SIB byte).
-    // 24         SIB             Scale = 00 (×1), Index = 100 (None), Base = 100 (rsp).
+    // 24         SIB             Scale = 00 (\D71), Index = 100 (None), Base = 100 (rsp).
     // 54         Displacement    8 - bit immediate value for + 0x54 (84 decimal).
     u8 c[5] = { 0x48, 0x8d };
     c[2] = 0x40 + (dst_reg << 3) + 4;

@@ -4,12 +4,14 @@
 // This project's headers
 #include "common.h"
 
-// Platform headers
+
+
+// ****************************************************************************
+// Windows support
+// ****************************************************************************
+
+#ifdef _WIN32
 #include <windows.h>
-
-// Standard headers
-#include <stdio.h>
-
 
 typedef union {
     struct {
@@ -35,20 +37,6 @@ typedef struct {
     RUNTIME_FUNCTION func_entry;
     jit_unwind_info_t unwind_info;
 } jit_meta_data_t;
-
-typedef struct _unwind_state_t {
-    void* host_rsp;       // Saved host RSP before entering JIT
-    void* host_rbp;       // Saved host RBP before entering JIT
-} unwind_state_t;
-
-
-static unwind_state_t s_unwind_state;
-unwind_state_t *g_unwind_state = &s_unwind_state;
-u8 g_runtime_exception_code;
-
-
-int runner_enter_jit(void *binary);
-
 
 static void register_jit_func_for_debuggers(void* code_address, DWORD code_size) {
     static jit_meta_data_t *s_jit_func_meta = NULL;
@@ -90,6 +78,36 @@ static void register_jit_func_for_debuggers(void* code_address, DWORD code_size)
     // Register with Windows
     RtlAddFunctionTable(&s_jit_func_meta->func_entry, 1, (ULONG_PTR)code_address);
 }
+
+#else
+
+// ****************************************************************************
+// Linux support
+// ****************************************************************************
+
+static void register_jit_func_for_debuggers(void* code_address, unsigned code_size) {}
+
+#endif
+
+// ****************************************************************************
+// End of OS specific code
+// ****************************************************************************
+
+
+typedef struct _unwind_state_t {
+    void* host_rsp;       // Saved host RSP before entering JIT
+    void* host_rbp;       // Saved host RBP before entering JIT
+} unwind_state_t;
+
+
+static unwind_state_t s_unwind_state;
+unwind_state_t *g_unwind_state = &s_unwind_state;
+u8 g_runtime_exception_code;
+
+
+int runner_enter_jit(void *binary);
+
+
 
 int runner_run(u8 *the_binary, unsigned num_bytes) {
     g_runtime_exception_code = RUNNER_EXCEPTION_NONE;

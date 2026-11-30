@@ -10,6 +10,8 @@ srcs="
     lexical_scope.c
     main.c
     parser.c
+    runner.c
+    runner_asm.s
     stack_frame.c
     strview.c
     time.c
@@ -17,11 +19,4 @@ srcs="
     types.c
 "
 
-if [ ! -d obj ]; then
-    mkdir obj
-fi
-
-for i in $srcs; do
-    echo $i
-    gcc $i -c -o obj/$i.o
-done
+gcc $srcs -o tests -g

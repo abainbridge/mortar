@@ -1,6 +1,8 @@
+; Windows ABI runner, written in MASM assembly.
+
 extern g_unwind_state:QWORD
 extern g_runtime_exception_code:BYTE
-    
+
 .code
 
 ; rdx = mortar code

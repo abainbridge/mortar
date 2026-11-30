@@ -2,8 +2,9 @@
 // 1. Run the code.
 // 2. Catch "exceptions" raised by the mortar code. eg out-of-bounds accesses.
 //    Then tidy up and return control to the host application.
-// 3. Register the Mortar binary with the MS runtime, so that the VS debugger's
-//    callstack window continues to work when Mortar stack frames are present.
+// 3. (On Windows) Register the Mortar binary with the MS runtime, so that the
+//    VS debugger's callstack window continues to work when Mortar stack
+//    frames are present.
 
 #pragma once
 
@@ -16,7 +17,7 @@ enum {
 };
 
 typedef struct _unwind_state_t unwind_state_t;
-unwind_state_t *g_unwind_state;
+extern unwind_state_t *g_unwind_state;
 extern u8 g_runtime_exception_code;
 
 
