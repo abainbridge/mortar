@@ -624,7 +624,7 @@ void parser_print_ast_node(ast_node_t *node, int indent_level) {
             parser_print_ast_node(node->func_call.parameters.data[i], indent_level + 2);
         break;
     case NODE_VARIABLE_DECLARATION:
-        if (node->var_decl.type_info.kind == KIND_ARRAY) {
+        if (node->var_decl.type_info.is_array) {
             printf("VARIABLE DECL: " SV_FMT ", array, item num_bytes=%d\n",
                 SV_ARG(node->var_decl.identifier_name),
                 node->var_decl.type_info.num_bytes);
