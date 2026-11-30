@@ -14,6 +14,13 @@ typedef struct _strview_t {
 } strview_t;
 
 
+// Helpers for printing strview_t with printf. eg
+//   printf("My string is: " SV_FMT "\n", SV_ARG(my_str))
+// Assumes data is a valid pointer and len <= INT_MAX
+#define SV_FMT "%.*s"
+#define SV_ARG(sv) (int)(sv).len, (sv).data
+
+
 #ifdef _MSC_VER
 #define INLINE static __inline
 #else

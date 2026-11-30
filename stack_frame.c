@@ -50,7 +50,7 @@ unsigned sframe_get_variable_offset(strview_t *name) {
         }
     }
 
-    FATAL_ERROR("Couldn't find storage offset for variable '%.*s'", name->len, name->data);
+    FATAL_ERROR("Couldn't find storage offset for variable '" SV_FMT "'", SV_ARG(*name));
     return 0;
 }
 

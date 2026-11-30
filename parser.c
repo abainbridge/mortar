@@ -20,7 +20,7 @@ static ast_node_t *parse_block(void);
 
 
 // ### Error handling ###
-// 
+//
 // When the parser encounters an error it:
 // * Stops parsing.
 // * Reports the error to the user.
@@ -28,12 +28,12 @@ static ast_node_t *parse_block(void);
 //   will probably have null pointers because of the incomplete parsing.
 // * Frees any AstNodes it was in the middle of creating and hadn't been added to
 //   the AST.
-// 
+//
 // Doing this requires the call stack of parser to unwind, with each function
 // propagating the error state to its caller.
-// 
+//
 // The tokenizer reports errors too. So there's a lot of error checking to do.
-// 
+//
 // The rules for writing a parser function are:
 // 1. Every time you call another parse function or get next token, check for error.
 // 2. On error free everything you allocated and return null.
@@ -305,7 +305,7 @@ static ast_node_t *parse_assignment(ast_node_t *left) {
         if (!lscope_get_variable(&left->array_subscript.target->identifier.name))
             return report_error("Unknown array ", &left->token);
     }
-    else 
+    else
         return report_error("LHS of assignment must be a variable or array subscript.", &left->token);
 
     ASSERT(current_token.type == TOKEN_ASSIGN);
@@ -313,7 +313,7 @@ static ast_node_t *parse_assignment(ast_node_t *left) {
 
     ast_node_t *assignment = NULL, *right = NULL;
     if (!tokenizer_next_token()) goto error;
-        
+
     right = parse_expression();
     if (!right) goto error;
 
@@ -338,7 +338,7 @@ static ast_node_t *parse_expression(void) {
     return parse_compare_expression();
 }
 
-static ast_node_t *parse_variable_declaration(type_info_t *obj_type) {  
+static ast_node_t *parse_variable_declaration(type_info_t *obj_type) {
     ast_node_t *node = NULL;
 
     // Get type modifiers, eg array brackets
@@ -394,7 +394,7 @@ static ast_node_t *parse_while_statement(void) {
         goto error;
     }
     if (!tokenizer_next_token()) goto error;
-    
+
     node->while_loop.condition_expr = parse_expression();
     if (!node->while_loop.condition_expr) goto error;
 
@@ -422,15 +422,15 @@ static bool expression_is_lvalue(ast_node_t *expr) {
 static ast_node_t *parse_statement(void) {
     if (current_token.type == TOKEN_LBRACE)
         return parse_block();
-    
+
     if (current_token.type == TOKEN_WHILE)
         return parse_while_statement();
-    
+
     if (current_token.type == TOKEN_SEMICOLON) {
         tokenizer_next_token();
         return create_ast_node(NODE_EMPTY, &current_token);
     }
-    
+
     if (current_token.type == TOKEN_IDENTIFIER) {
         type_info_t *this_type = types_get_obj_type(&current_token.lexeme);
         if (this_type) {
@@ -447,7 +447,7 @@ static ast_node_t *parse_statement(void) {
         tokenizer_next_token();
         return expr;
     }
-    
+
     report_error("Expected ; after expression. Got ", &current_token);
     parser_free_ast(expr);
     return NULL;
@@ -611,7 +611,7 @@ void parser_print_ast_node(ast_node_t *node, int indent_level) {
             break;
         }
     case NODE_STRING_LITERAL:
-        printf("STRING: %.*s\n", node->string_literal.val.len, node->string_literal.val.data);
+        printf("STRING: " SV_FMT "\n", SV_ARG(node->string_literal.val));
         break;
     case NODE_FUNCTION_CALL:
         printf("FUNCTION_CALL:\n");
@@ -624,14 +624,14 @@ void parser_print_ast_node(ast_node_t *node, int indent_level) {
             parser_print_ast_node(node->func_call.parameters.data[i], indent_level + 2);
         break;
     case NODE_VARIABLE_DECLARATION:
-        if (node->var_decl.type_info.is_array) {
-            printf("VARIABLE DECL: %.*s, array, item num_bytes=%d\n",
-                node->var_decl.identifier_name.len, node->var_decl.identifier_name.data,
+        if (node->var_decl.type_info.kind == KIND_ARRAY) {
+            printf("VARIABLE DECL: " SV_FMT ", array, item num_bytes=%d\n",
+                SV_ARG(node->var_decl.identifier_name),
                 node->var_decl.type_info.num_bytes);
         }
         else {
-            printf("VARIABLE DECL: %.*s, num_bytes=%d\n",
-                node->var_decl.identifier_name.len, node->var_decl.identifier_name.data,
+            printf("VARIABLE DECL: " SV_FMT ", num_bytes=%d\n",
+                SV_ARG(node->var_decl.identifier_name),
                 node->var_decl.type_info.num_bytes);
         }
         break;
@@ -651,7 +651,7 @@ void parser_print_ast_node(ast_node_t *node, int indent_level) {
         printf("MEMBER EXPR:\n");
         parser_print_ast_node(node->member_expr.target, indent_level + 2);
         print_ast_indent(indent_level + 2);
-        printf("TARGET: %.*s\n", node->member_expr.member_name.len, node->member_expr.member_name.data);
+        printf("TARGET: " SV_FMT "\n", SV_ARG(node->member_expr.member_name));
         break;
 
     default:
