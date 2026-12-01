@@ -31,6 +31,20 @@ static type_info_t *gen_get_array_subscript_addr(ast_node_t *node);
 // Helper functions
 // *********************************************
 
+static void func_call(u64 func_addr) {
+    // Allocate 32-byte stack shadow space
+    asm_emit_stack_alloc(32);
+
+    // Put address of func to call in rax
+    asm_emit_mov_imm_64(REG_RAX, func_addr);
+
+    // call rax
+    asm_emit_call_rax();
+
+    // Deallocate the stack shadow space
+    asm_emit_stack_dealloc(32);
+}
+
 static void gen_function_call_member_expr(ast_node_t *fc) {
     ast_node_t *me = fc->member_expr.target;
     ASSERT(me->member_expr.target->type == NODE_IDENTIFIER);
@@ -59,20 +73,10 @@ static void gen_function_call_member_expr(ast_node_t *fc) {
         asm_emit_push_reg(REG_RAX);
         asm_emit_mov_reg_reg(REG_RDX, REG_RSP);
 
-        // Allocate 32-byte stack shadow space
-        asm_emit_stack_alloc(32);
-
-        // Put address of func to call in rax
-        asm_emit_mov_imm_64(REG_RAX, (u64)darray_append);
-
         // Put size of item in r8.
         asm_emit_mov_imm_64(REG_R8, target_type->num_bytes);
 
-        // call rax
-        asm_emit_call_rax();
-
-        // Deallocate the stack shadow space
-        asm_emit_stack_dealloc(32);
+        func_call((u64)darray_append);
 
         asm_emit_pop_reg(REG_RAX);
     }
@@ -172,23 +176,11 @@ static void gen_function_call(ast_node_t *node) {
 
     switch (node->func_call.callee->type) {
     case NODE_IDENTIFIER:
-        // Allocate 32-byte stack shadow space
-        asm_emit_stack_alloc(32);
-
-        // Put address of func to call in rax
-        asm_emit_mov_imm_64(REG_RAX, (u64)puts);
-
-        // call rax
-        asm_emit_call_rax();
-
-        // Deallocate the stack shadow space
-        asm_emit_stack_dealloc(32);
-    
+        func_call((u64)puts);
         break;
     case NODE_MEMBER_EXPR:
         gen_function_call_member_expr(node);
         break;
-       
     default:
         ABORT("Bad callee type");
     }
