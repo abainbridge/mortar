@@ -11,8 +11,21 @@ typedef enum {
     REG_RDX,
     REG_RBX,
     REG_RSP,
+    REG_RBP,
+    REG_RSI,
+    REG_RDI,
 
-    REG_R8 = 8
+    REG_R8 = 8,
+
+#ifdef _WIN32
+    REG_PARAM_1 = REG_RCX,
+    REG_PARAM_2 = REG_RDX,
+    REG_PARAM_3 = REG_R8,
+#else
+    REG_PARAM_1 = REG_RDI,
+    REG_PARAM_2 = REG_RSI,
+    REG_PARAM_3 = REG_RDX
+#endif
 } asm_reg_t;
 
 
