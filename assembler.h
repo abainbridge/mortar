@@ -16,16 +16,6 @@ typedef enum {
     REG_RDI,
 
     REG_R8 = 8,
-
-#ifdef _WIN32
-    REG_PARAM_1 = REG_RCX,
-    REG_PARAM_2 = REG_RDX,
-    REG_PARAM_3 = REG_R8,
-#else
-    REG_PARAM_1 = REG_RDI,
-    REG_PARAM_2 = REG_RSI,
-    REG_PARAM_3 = REG_RDX
-#endif
 } asm_reg_t;
 
 
@@ -34,6 +24,7 @@ typedef struct {
     u32 out_of_bounds_thunk_offset; // Index into all_the_code
     u8 *entry_point;
     unsigned binary_size;
+    u8 param_regs[3]; // Specifies which register is used for Nth function parameter in the current ABI.
 } assembler_t;
 
 

@@ -49,6 +49,16 @@ void asm_init(void) {
     }
 
     g_assembler.binary_size = 0;
+
+#ifdef _WIN32
+    g_assembler.param_regs[0] = REG_RCX;
+    g_assembler.param_regs[1] = REG_RDX;
+    g_assembler.param_regs[2] = REG_R8;
+#else
+    g_assembler.param_regs[0] = REG_RDI;
+    g_assembler.param_regs[1] = REG_RSI;
+    g_assembler.param_regs[2] = REG_RDX;
+#endif
 }
 
 static void emit_bytes(void *bytes, unsigned num_bytes) {

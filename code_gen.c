@@ -31,7 +31,7 @@ static type_info_t *gen_get_array_subscript_addr(ast_node_t *node);
 // Helper functions
 // *********************************************
 
-static void func_call(u64 func_addr) {
+static void gen_func_call_helper(u64 func_addr) {
 #ifdef _WIN32
     // Allocate 32-byte stack shadow space
     asm_emit_stack_alloc(32);
@@ -60,28 +60,28 @@ static void gen_function_call_member_expr(ast_node_t *fc) {
         ASSERT(fc->func_call.parameters.num_items == 1);
 
         // Call darray_append(darray_struct, fc->parameters[0])
-        // darray_struct goes in REG_PARAM_1
+        // darray_struct goes in param reg 0
         // result of parameter eval needs to be copied to the stack, then we
-        //   pass its address in REG_PARAM_2
-        // size of item we're appending goes in REG_PARAM_3
+        //   pass its address in param reg 1
+        // size of item we're appending goes in param reg 2
 
         // First eval the param expression
         gen_node(fc->func_call.parameters.data[0]);
 
         // Before we push the param to the stack, put the address of the darray
-        // in REG_PARAM_1. If we do it after the push, we'll calculate the
+        // in param reg 0. If we do it after the push, we'll calculate the
         // address wrong.
         unsigned darray_offset = sframe_get_variable_offset(&target_name);
-        asm_emit_lea(REG_PARAM_1, REG_RSP, darray_offset);
+        asm_emit_lea(g_assembler.param_regs[0], REG_RSP, darray_offset);
 
-        // Now put the param on the stack and get its address in REG_PARAM_2
+        // Now put the param on the stack and get its address in param reg 1
         asm_emit_push_reg(REG_RAX);
-        asm_emit_mov_reg_reg(REG_PARAM_2, REG_RSP);
+        asm_emit_mov_reg_reg(g_assembler.param_regs[1], REG_RSP);
 
-        // Put size of item in REG_PARAM_3.
-        asm_emit_mov_imm_64(REG_PARAM_3, target_type->num_bytes);
+        // Put size of item in param reg 2.
+        asm_emit_mov_imm_64(g_assembler.param_regs[2], target_type->num_bytes);
 
-        func_call((u64)darray_append);
+        gen_func_call_helper((u64)darray_append);
 
         asm_emit_pop_reg(REG_RAX);
     }
@@ -112,13 +112,14 @@ static void gen_assignment(ast_node_t *node) {
     else if (left->type == NODE_ARRAY_SUBSCRIPT) {
         asm_emit_push_reg(REG_RAX);
 
-        // Get array base in REG_PARAM_1 and index in REG_PARAM_2.
+        // Get array base in param reg 0 and index in param reg 1.
         type_info_t *type = gen_get_array_subscript_addr(left);
 
         asm_emit_pop_reg(REG_RAX);
 
         // Store rax in the array item.
-        asm_emit_indexed_store(REG_RAX, REG_PARAM_1, REG_PARAM_2, type->num_bytes);
+        asm_emit_indexed_store(REG_RAX, g_assembler.param_regs[0],
+            g_assembler.param_regs[1], type->num_bytes);
     }
     else {
         ABORT("LHS of assignment must be either an identifier or an array subscript.");
@@ -127,12 +128,12 @@ static void gen_assignment(ast_node_t *node) {
 
 static void gen_binary_op(ast_node_t *node) {
     gen_node(node->binary_op.left);
-    asm_emit_mov_reg_reg(REG_PARAM_1, REG_RAX);
+    asm_emit_mov_reg_reg(g_assembler.param_regs[0], REG_RAX);
     gen_node(node->binary_op.right);
 
     switch (node->binary_op.op) {
     case TOKEN_PLUS:
-        asm_emit_arithmetic(REG_RAX, REG_PARAM_1, node->binary_op.op);
+        asm_emit_arithmetic(REG_RAX, g_assembler.param_regs[0], node->binary_op.op);
         break;
     default:
         ABORT("Unknown binary op.");
@@ -149,9 +150,9 @@ static void gen_identifier(ast_node_t *node) {
 
 static void gen_compare(ast_node_t *node) {
     gen_node(node->compare_op.left);
-    asm_emit_mov_reg_reg(REG_PARAM_1, REG_RAX);
+    asm_emit_mov_reg_reg(g_assembler.param_regs[0], REG_RAX);
     gen_node(node->compare_op.right);
-    asm_emit_arithmetic(REG_RAX, REG_PARAM_1, TOKEN_MINUS);
+    asm_emit_arithmetic(REG_RAX, g_assembler.param_regs[0], TOKEN_MINUS);
 }
 
 static void gen_block(ast_node_t *node) {
@@ -170,18 +171,17 @@ static void gen_function_call(ast_node_t *node) {
 
     // Visit each child node. Each visit will result in an integer/pointer on the stack.
     ASSERT(node->func_call.parameters.num_items <= 4);
-    asm_reg_t dst_reg = REG_PARAM_1;
     for (unsigned i = 0; i < node->func_call.parameters.num_items; i++) {
         gen_node(node->func_call.parameters.data[i]);
         // todo
         // Get parameters from the stack and into registers RCX, RDX, R8, R9.
+        asm_reg_t dst_reg = g_assembler.param_regs[i];
         asm_emit_mov_reg_reg(dst_reg, REG_RAX);
-        dst_reg++;
     }
 
     switch (node->func_call.callee->type) {
     case NODE_IDENTIFIER:
-        func_call((u64)puts);
+        gen_func_call_helper((u64)puts);
         break;
     case NODE_MEMBER_EXPR:
         gen_function_call_member_expr(node);
@@ -230,14 +230,14 @@ static type_info_t *gen_get_array_subscript_addr(ast_node_t *node) {
 
     // Get the index we're targeting into rdx.
     gen_node(node->array_subscript.index_expr);
-    asm_emit_mov_reg_reg(REG_PARAM_2, REG_RAX);
+    asm_emit_mov_reg_reg(g_assembler.param_regs[1], REG_RAX);
 
     // Bounds checking
     asm_emit_cmp_rdx_stack_value(target_stack_offset + 8);
     asm_emit_jae_imm(g_assembler.out_of_bounds_thunk_offset);
 
     // Get the array's data pointer into rcx.
-    asm_emit_mov_stack_to_reg(REG_PARAM_1, target_stack_offset + 8, sizeof(u64));
+    asm_emit_mov_stack_to_reg(g_assembler.param_regs[0], target_stack_offset + 8, sizeof(u64));
 
     return target_type;
 }
@@ -246,7 +246,7 @@ static void gen_array_subscript_read(ast_node_t *node) {
     type_info_t *target_type = gen_get_array_subscript_addr(node);
 
     // Do rax = mem[rcx + rax * num_bytes]
-    asm_emit_indexed_load(REG_RAX, REG_PARAM_1, REG_RAX, target_type->num_bytes);
+    asm_emit_indexed_load(REG_RAX, g_assembler.param_regs[0], REG_RAX, target_type->num_bytes);
 }
 
 static void gen_node(ast_node_t *node) {
