@@ -23,6 +23,10 @@
 // Everything is promoted to u64 before use in the expression evaluation.
 
 
+// We need to keep track of the number of bytes we've allocated on the stack
+// because the stack pointer needs to be 16 byte aligned.
+static unsigned g_stack_num_bytes;
+
 static void gen_node(ast_node_t *node);
 static type_info_t *gen_get_array_subscript_addr(ast_node_t *node);
 
@@ -31,11 +35,25 @@ static type_info_t *gen_get_array_subscript_addr(ast_node_t *node);
 // Helper functions
 // *********************************************
 
+static void gen_push_reg(asm_reg_t reg) {
+    asm_emit_push_reg(reg);
+    g_stack_num_bytes += 8;
+}
+
+static void gen_pop_reg(asm_reg_t reg) {
+    asm_emit_pop_reg(reg);
+    g_stack_num_bytes -= 8;
+}
+
 static void gen_func_call_helper(u64 func_addr) {
+    unsigned stack_padding_needed = (8 - g_stack_num_bytes) & 15;
 #ifdef _WIN32
-    // Allocate 32-byte stack shadow space
-    asm_emit_stack_alloc(32);
+    stack_padding_needed += 32;
 #endif
+
+    // Move the stack pointer to give required alignment and shadow space (on Windows).
+    if (stack_padding_needed)
+        asm_emit_stack_alloc(stack_padding_needed);
 
     // Put address of func to call in rax
     asm_emit_mov_imm_64(REG_RAX, func_addr);
@@ -43,10 +61,10 @@ static void gen_func_call_helper(u64 func_addr) {
     // call rax
     asm_emit_call_rax();
 
-#ifdef _WIN32
     // Deallocate the stack shadow space
-    asm_emit_stack_dealloc(32);
-#endif
+    if (stack_padding_needed) {
+        asm_emit_stack_dealloc(stack_padding_needed);
+    }
 }
 
 static void gen_function_call_member_expr(ast_node_t *fc) {
@@ -75,7 +93,7 @@ static void gen_function_call_member_expr(ast_node_t *fc) {
         asm_emit_lea(g_assembler.param_regs[0], REG_RSP, darray_offset);
 
         // Now put the param on the stack and get its address in param reg 1
-        asm_emit_push_reg(REG_RAX);
+        gen_push_reg(REG_RAX);
         asm_emit_mov_reg_reg(g_assembler.param_regs[1], REG_RSP);
 
         // Put size of item in param reg 2.
@@ -83,7 +101,7 @@ static void gen_function_call_member_expr(ast_node_t *fc) {
 
         gen_func_call_helper((u64)darray_append);
 
-        asm_emit_pop_reg(REG_RAX);
+        gen_pop_reg(REG_RAX);
     }
 }
 
@@ -110,12 +128,12 @@ static void gen_assignment(ast_node_t *node) {
         asm_emit_mov_reg_to_stack(REG_RAX, offset, type->num_bytes);
     }
     else if (left->type == NODE_ARRAY_SUBSCRIPT) {
-        asm_emit_push_reg(REG_RAX);
+        gen_push_reg(REG_RAX);
 
         // Get array base in param reg 0 and index in param reg 1.
         type_info_t *type = gen_get_array_subscript_addr(left);
 
-        asm_emit_pop_reg(REG_RAX);
+        gen_pop_reg(REG_RAX);
 
         // Store rax in the array item.
         asm_emit_indexed_store(REG_RAX, g_assembler.param_regs[0],
