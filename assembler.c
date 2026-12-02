@@ -378,8 +378,8 @@ void asm_emit_arithmetic(asm_reg_t dst_reg, asm_reg_t src_reg, TokenType operati
     }
 
     c[2] = 0xc0 | // Mod = 11
-        (REG_RCX << 3) |
-        REG_RAX;    // TODO: these registers should be dst_reg and src_reg
+        (src_reg << 3) |
+        dst_reg;
     emit_bytes(c, 3);
 }
 
