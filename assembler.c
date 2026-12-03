@@ -237,7 +237,7 @@ void asm_emit_indexed_load(asm_reg_t dst_reg, asm_reg_t base_reg, asm_reg_t idx_
             0x48,   // 64-bit operands
             0x8b,   // mov opcode
             0x04,   // ModR/M Byte. 00 (Memory addressing with no displacement), 000 (src reg), 100 (SIB byte follows)
-            0x00    // SIB byte
+            0xc0    // SIB byte. 11 (scale=8), 000 (index reg), 000 (base reg)
         };
 
         c[2] |= dst_reg << 3;
@@ -272,7 +272,7 @@ void asm_emit_indexed_store(asm_reg_t src_reg, asm_reg_t base_reg, asm_reg_t idx
             0x48,   // 64-bit operands
             0x89,   // opcode
             0x04,   // ModR/M Byte. 00 (Memory addressing with no displacement), 000 (src reg), 100 (SIB byte follows)
-            0x00    // SIB byte. 00 (scale=1), 000 (index reg), 000 (base reg)
+            0xc0    // SIB byte. 11 (scale=8), 000 (index reg), 000 (base reg)
         };
 
         c[2] |= src_reg << 3;
