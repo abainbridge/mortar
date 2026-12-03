@@ -1,5 +1,9 @@
 ; Windows ABI runner, written in MASM assembly.
 
+; The main purpose of this module is to catch fatal errors in the JIT'd code,
+; if there are any and to tidy up the JIT state and return control to the host
+; application.
+
 extern g_unwind_state:QWORD
 extern g_runtime_exception_code:BYTE
 
