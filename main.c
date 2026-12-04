@@ -9,10 +9,14 @@
 #include <stdio.h>
 
 
+enum { RV_ANY = 519015369 };
+
+
 typedef enum {
     NONE,
     PARSE,
-    OUT_OF_BOUNDS
+    OUT_OF_BOUNDS,
+    RETURN_VAL
 } fail_type_t;
 
 
@@ -36,7 +40,8 @@ static void print_with_line_numbers(char const *str) {
     }
 }
 
-static void run_test(char const *source_code, fail_type_t expected_failure) {
+static void run_test(char const *source_code, fail_type_t expected_failure,
+                     int expected_return_val) {
     fail_type_t failure = NONE;
 
     printf("### Code\n");
@@ -52,7 +57,7 @@ static void run_test(char const *source_code, fail_type_t expected_failure) {
 
     code_gen(ast);
     double start = get_time();
-    int result = runner_run(g_assembler.entry_point, g_assembler.binary_size);
+    int return_val = runner_run(g_assembler.entry_point, g_assembler.binary_size);
     double duration = get_time() - start;
 
     if (g_runtime_exception_code == RUNNER_EXCEPTION_OUT_OF_BOUNDS) {
@@ -64,12 +69,19 @@ static void run_test(char const *source_code, fail_type_t expected_failure) {
     printf("\n### Output\n");
 
     printf("\n### Return value and duration\n");
-    printf("    %d %.3fms\n", result, duration * 1e3);
+    printf("    %d %.3fms\n", return_val, duration * 1e3);
 
-    parser_free_ast(ast);
     printf("\n");
 
+    if (expected_return_val != RV_ANY && return_val != expected_return_val) {
+        printf("Wrong return val. Got %d, expected %d\n", return_val, expected_return_val);
+        failure = RETURN_VAL;
+        goto end;
+    }
+
 end:
+    parser_free_ast(ast);
+
     if (failure == expected_failure)
         printf("Passed\n\n");
     else {
@@ -80,61 +92,64 @@ end:
     puts("-----------------------------\n");
 }
 
+static void run_test_2(char const *source_code, fail_type_t expected_failure) {
+}
+
 
 int main() {
     //
     // Parser tests
 
     // Simple blocks
-    run_test("{", PARSE);
-    run_test("}", PARSE);
-    run_test("{ }", NONE);
-    run_test("{ ; }", NONE);
+    run_test("{", PARSE, RV_ANY);
+    run_test("}", PARSE, RV_ANY);
+    run_test("{ }", NONE, RV_ANY);
+    run_test("{ ; }", NONE, RV_ANY);
 
     // Expressions
-    run_test("{ 1 }", PARSE);
-    run_test("{ 1; }", NONE);
-    run_test("{ 1 1; }", PARSE);
-    run_test("{ 1 = 1; }", PARSE);
-    run_test("{ u8 a; a == a; }", NONE);
-    run_test("{ u8 a; a = a == a; }", NONE);
-    run_test("{ u8 a; a = a + a == a; }", NONE);
-    run_test("{ u8 a; a = (1 + 2; }", PARSE);
-    run_test("{ u8 a; a = 1 +; }", PARSE);
-    run_test("{ (); }", PARSE);
-    run_test("{ 1 ++ 2; }", PARSE);
+    run_test("{ 1 }", PARSE, RV_ANY);
+    run_test("{ 12345; }", NONE, 12345);
+    run_test("{ 1 1; }", PARSE, RV_ANY);
+    run_test("{ 1 = 1; }", PARSE, RV_ANY);
+    run_test("{ u8 a; a == a; }", NONE, RV_ANY);
+    run_test("{ u8 a; a = a == a; }", NONE, RV_ANY);
+    run_test("{ u8 a; a = a + a == a; }", NONE, RV_ANY);
+    run_test("{ u8 a; a = (1 + 2; }", PARSE, RV_ANY);
+    run_test("{ u8 a; a = 1 +; }", PARSE, RV_ANY);
+    run_test("{ (); }", PARSE, RV_ANY);
+    run_test("{ 1 ++ 2; }", PARSE, RV_ANY);
 
-    run_test("{ puts(\"hello\"); }", NONE);
+    run_test("{ puts(\"hello\"); }", NONE, RV_ANY);
 
     // Variable Declarations
-    run_test("{ u8 a }", PARSE);
-    run_test("{ u8 a; }", NONE);
-    run_test("{ u2 a; }", PARSE);
-    run_test("{ u8 ; }", PARSE);
+    run_test("{ u8 a }", PARSE, RV_ANY);
+    run_test("{ u8 a; }", NONE, RV_ANY);
+    run_test("{ u2 a; }", PARSE, RV_ANY);
+    run_test("{ u8 ; }", PARSE, RV_ANY);
 
     // Assignment
-    run_test("{ u8 a; a = 2; }", NONE);
-    run_test("{ u8 a; a == a = 1; }", PARSE);
-    run_test("{ u8 a; 1 = a; }", PARSE);
-    run_test("{ u8 a; a = a = 2; }", PARSE);
-    run_test("{ u8 a; (a + b) = 1; }", PARSE);
+    run_test("{ u8 a; a = 2; }", NONE, 2);
+    run_test("{ u8 a; a == a = 1; }", PARSE, RV_ANY);
+    run_test("{ u8 a; 1 = a; }", PARSE, RV_ANY);
+    run_test("{ u8 a; a = a = 2; }", PARSE, RV_ANY);
+    run_test("{ u8 a; (a + b) = 1; }", PARSE, RV_ANY);
 
     // While statement
-    run_test("{ while () {} }", PARSE);
-    run_test("{ while 1 {} }", PARSE);
-    run_test("{ u8 a; a = 0; while (a) ; }", NONE);
-    run_test("{ while (0) ; }", NONE);
+    run_test("{ while () {} }", PARSE, RV_ANY);
+    run_test("{ while 1 {} }", PARSE, RV_ANY);
+    run_test("{ u8 a; a = 0; while (a) ; }", NONE, RV_ANY);
+    run_test("{ while (0) ; }", NONE, RV_ANY);
 
     // Arrays
-    run_test("{ u8[] a; a.append(6); a.append(7); a[1]; }", NONE);
-    run_test("{ u64[] a; a.append(1234); a[0]; }", NONE);
-    run_test("{ u8[] a; a.append(6); a[0] = 2; }", NONE);
-    run_test("{ u64[] a; a.append(6); a.append(7); a[1] = 2; }", NONE);
-    run_test("{ u8[] a; a[0]; }", OUT_OF_BOUNDS);
-    run_test("{ u8[] a; a[0] = 2; }", OUT_OF_BOUNDS);
+    run_test("{ u8[] a; a.append(6); a.append(7); a[1]; }", NONE, 7);
+    run_test("{ u64[] a; a.append(1234); a[0]; }", NONE, 1234);
+    run_test("{ u8[] a; a.append(6); a[0] = 2; }", NONE, RV_ANY);
+    run_test("{ u64[] a; a.append(6); a.append(7); a[1] = 2; }", NONE, RV_ANY);
+    run_test("{ u8[] a; a[0]; }", OUT_OF_BOUNDS, RV_ANY);
+    run_test("{ u8[] a; a[0] = 2; }", OUT_OF_BOUNDS, RV_ANY);
 
     // Semantic analysis tests
-    run_test("{ a = 1; }", PARSE);
+    run_test("{ a = 1; }", PARSE, RV_ANY);
 
     // System tests
     run_test(
@@ -146,8 +161,9 @@ int main() {
          "       a = b;\n"
          "       b = c;\n"
          "   }\n"
+         "   c;\n"
          "}",
-         NONE);
+         NONE, 1836311903);
 
 //     run_test(
 //         "{"
