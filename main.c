@@ -9,6 +9,13 @@
 #include <stdio.h>
 
 
+typedef enum {
+    NONE,
+    PARSE,
+    OUT_OF_BOUNDS
+} fail_type_t;
+
+
 static void print_with_line_numbers(char const *str) {
     if (!strchr(str, '\n')) {
         puts(str);
@@ -29,14 +36,14 @@ static void print_with_line_numbers(char const *str) {
     }
 }
 
-static void run_test(char const *source_code, bool expect_success) {
-    bool success = true;
+static void run_test(char const *source_code, fail_type_t expected_failure) {
+    fail_type_t failure = NONE;
 
     printf("### Code\n");
     print_with_line_numbers(source_code);
     ast_node_t *ast = parser_parse(source_code);
     if (!ast) {
-        success = false;
+        failure = PARSE;
         goto end;
     }
 
@@ -50,7 +57,7 @@ static void run_test(char const *source_code, bool expect_success) {
 
     if (g_runtime_exception_code == RUNNER_EXCEPTION_OUT_OF_BOUNDS) {
         printf("Out of bounds exception\n");
-        success = false;
+        failure = OUT_OF_BOUNDS;
         goto end;
     }
 
@@ -63,7 +70,7 @@ static void run_test(char const *source_code, bool expect_success) {
     printf("\n");
 
 end:
-    if (success == expect_success)
+    if (failure == expected_failure)
         printf("Passed\n\n");
     else {
         printf("FAILED !!!\n\n");
@@ -79,55 +86,55 @@ int main() {
     // Parser tests
 
     // Simple blocks
-    run_test("{", false);
-    run_test("}", false);
-    run_test("{ }", true);
-    run_test("{ ; }", true);
+    run_test("{", PARSE);
+    run_test("}", PARSE);
+    run_test("{ }", NONE);
+    run_test("{ ; }", NONE);
 
     // Expressions
-    run_test("{ 1 }", false);
-    run_test("{ 1; }", true);
-    run_test("{ 1 1; }", false);
-    run_test("{ 1 = 1; }", false);
-    run_test("{ u8 a; a == a; }", true);
-    run_test("{ u8 a; a = a == a; }", true);
-    run_test("{ u8 a; a = a + a == a; }", true);
-    run_test("{ u8 a; a = (1 + 2; }", false);
-    run_test("{ u8 a; a = 1 +; }", false);
-    run_test("{ (); }", false);
-    run_test("{ 1 ++ 2; }", false);
+    run_test("{ 1 }", PARSE);
+    run_test("{ 1; }", NONE);
+    run_test("{ 1 1; }", PARSE);
+    run_test("{ 1 = 1; }", PARSE);
+    run_test("{ u8 a; a == a; }", NONE);
+    run_test("{ u8 a; a = a == a; }", NONE);
+    run_test("{ u8 a; a = a + a == a; }", NONE);
+    run_test("{ u8 a; a = (1 + 2; }", PARSE);
+    run_test("{ u8 a; a = 1 +; }", PARSE);
+    run_test("{ (); }", PARSE);
+    run_test("{ 1 ++ 2; }", PARSE);
 
-    run_test("{ puts(\"hello\"); }", true);
+    run_test("{ puts(\"hello\"); }", NONE);
 
     // Variable Declarations
-    run_test("{ u8 a }", false);
-    run_test("{ u8 a; }", true);
-    run_test("{ u2 a; }", false);
-    run_test("{ u8 ; }", false);
+    run_test("{ u8 a }", PARSE);
+    run_test("{ u8 a; }", NONE);
+    run_test("{ u2 a; }", PARSE);
+    run_test("{ u8 ; }", PARSE);
 
     // Assignment
-    run_test("{ u8 a; a = 2; }", true);
-    run_test("{ u8 a; a == a = 1; }", false);
-    run_test("{ u8 a; 1 = a; }", false);
-    run_test("{ u8 a; a = a = 2; }", false);
-    run_test("{ u8 a; (a + b) = 1; }", false);
+    run_test("{ u8 a; a = 2; }", NONE);
+    run_test("{ u8 a; a == a = 1; }", PARSE);
+    run_test("{ u8 a; 1 = a; }", PARSE);
+    run_test("{ u8 a; a = a = 2; }", PARSE);
+    run_test("{ u8 a; (a + b) = 1; }", PARSE);
 
     // While statement
-    run_test("{ while () {} }", false);
-    run_test("{ while 1 {} }", false);
-    run_test("{ u8 a; a = 0; while (a) ; }", true);
-    run_test("{ while (0) ; }", true);
+    run_test("{ while () {} }", PARSE);
+    run_test("{ while 1 {} }", PARSE);
+    run_test("{ u8 a; a = 0; while (a) ; }", NONE);
+    run_test("{ while (0) ; }", NONE);
 
     // Arrays
-    run_test("{ u8[] a; a.append(6); a.append(7); a[1]; }", true);
-    run_test("{ u64[] a; a.append(1234); a[0]; }", true);
-    run_test("{ u8[] a; a.append(6); a[0] = 2; }", true);
-    run_test("{ u64[] a; a.append(6); a.append(7); a[1] = 2; }", true);
-    run_test("{ u8[] a; a[0]; }", false);
-    run_test("{ u8[] a; a[0] = 2; }", false);
+    run_test("{ u8[] a; a.append(6); a.append(7); a[1]; }", NONE);
+    run_test("{ u64[] a; a.append(1234); a[0]; }", NONE);
+    run_test("{ u8[] a; a.append(6); a[0] = 2; }", NONE);
+    run_test("{ u64[] a; a.append(6); a.append(7); a[1] = 2; }", NONE);
+    run_test("{ u8[] a; a[0]; }", OUT_OF_BOUNDS);
+    run_test("{ u8[] a; a[0] = 2; }", OUT_OF_BOUNDS);
 
     // Semantic analysis tests
-    run_test("{ a = 1; }", false);
+    run_test("{ a = 1; }", PARSE);
 
     // System tests
     run_test(
@@ -140,7 +147,7 @@ int main() {
          "       b = c;\n"
          "   }\n"
          "}",
-         true);
+         NONE);
 
 //     run_test(
 //         "{"
