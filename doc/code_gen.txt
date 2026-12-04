@@ -1,0 +1,111 @@
+*******************************************
+* Calling conventions
+*******************************************
+
+### Windows x64 ###
+
+First 4 integer, struct or pointer params go in RCX, RDX, R8 AND R9
+
+Integer return values are in RAX
+
+It is the caller's responsibility to allocate 32 bytes of "shadow space" on the
+stack right before calling the function (regardless of the actual number of
+parameters used), and to pop the stack after the call.
+
+The registers RBX, RBP, RDI, RSI, RSP, R12, R13, R14, and R15 are considered
+nonvolatile (callee-saved).
+
+Scratch: R10, R11
+
+
+### Linux x64 ###
+
+First 6 integer/pointer params go in RDI, RSI, RDX, RCX, R8, R9.
+
+Integer return values are in RAX.
+
+Scratch: R10, R11
+
+
+*******************************************
+* Register allocation
+*******************************************
+
+Currently we use the parameter registers as scratch. This is a bad idea and
+will need to change because it will be inefficient to have to spill parameters
+to the stack once we're actually capable of generating functions. Instead we
+should use R10 and R11.
+
+RAX stores the result of expression evaluation.
+
+Indexed loads and stores should use R10 as the base pointer and R11 as the index.
+
+All stack variables should be accessed with RBP relative addressing, but it is
+often convenient to use RSP for temporaries (ie registers spilled to the stack).
+
+
+*******************************************
+* Stack layout
+*******************************************
+
+Here are two stack frames just after the current function's prologue, before it
+pushes any temporaries. Both functions reserve 16 bytes for locals. The
+addresses are illustrative.
+
+--------------------
+
+PREVIOUS STACK FRAME
+
+0x102f  Return address back to the caller's
+0x102e  caller.
+0x102d
+0x102c
+0x102b
+0x102a
+0x1029
+0x1028
+
+0x1027  Saved RBP of the caller's caller.
+0x1026
+0x1025
+0x1024
+0x1023
+0x1022
+0x1021
+0x1020
+
+0x101f  Caller's locals
+0x101e
+<snip 12 rows>
+0x1011
+0x1010
+
+-------------------
+
+CURRENT STACK FRAME
+
+0x100f  Return address back to the caller
+0x100e  This was put here by the call
+0x100d  instruction before this function's
+0x100c  prologue ran.
+0x100b
+0x100a
+0x1009
+0x1008
+
+0x1007  Saved caller's RBP (value 0x1020)
+0x1006  Put here by the push RBP in this
+0x1005  function's prologue.
+0x1004
+0x1003
+0x1002
+0x1001
+0x1000                                       <- RBP
+
+0x0fff Current function's locals
+0x0ffe
+<snip 12 rows>
+0x0ff1
+0x0ff0                                       <- RSP
+
+-------------------
