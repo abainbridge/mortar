@@ -90,7 +90,7 @@ static void gen_function_call_member_expr(ast_node_t *fc) {
         // in param reg 0. If we do it after the push, we'll calculate the
         // address wrong.
         unsigned darray_offset = sframe_get_variable_offset(&target_name);
-        asm_emit_lea(g_assembler.param_regs[0], REG_RSP, darray_offset);
+        asm_emit_lea(g_assembler.param_regs[0], REG_RBP, -(darray_offset + sizeof(darray_t)));
 
         // Now put the param on the stack and get its address in param reg 1
         gen_push_reg(REG_RAX);
