@@ -31,14 +31,11 @@ Scratch: R10, R11
 * Register allocation
 *******************************************
 
-Currently we use the parameter registers as scratch. This is a bad idea and
-will need to change because it will be inefficient to have to spill parameters
-to the stack once we're actually capable of generating functions. Instead we
-should use R10 and R11.
+We use R10 for binary operands and array data pointers, and R11 for array
+indexes. Binary expressions save the left operand on the stack while evaluating
+the right, so nested expressions and calls can reuse the scratch registers.
 
 RAX stores the result of expression evaluation.
-
-Indexed loads and stores should use R10 as the base pointer and R11 as the index.
 
 All stack variables should be accessed with RBP relative addressing, but it is
 often convenient to use RSP for temporaries (ie registers spilled to the stack).

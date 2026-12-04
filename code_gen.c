@@ -11,14 +11,14 @@
 #include "types.h"
 
 // Standard headers
+#include <stddef.h>
 #include <stdio.h>
 
 
-// Expression evaluation is done in the most brain-dead way possible. The
-// result is ultimately always written to rax. Unary operations read input 
-// from rax. Binary operations read inputs from rax and rcx.
+// Expression evaluation writes its result to RAX. Binary operations save the
+// left operand on the stack and restore it to R10 after evaluating the right.
 //
-// Code gen for array subscripts puts the address of the item in rdx.
+// Array subscripts use R10 for the data pointer and R11 for the index.
 //
 // Everything is promoted to u64 before use in the expression evaluation.
 
@@ -130,14 +130,13 @@ static void gen_assignment(ast_node_t *node) {
     else if (left->type == NODE_ARRAY_SUBSCRIPT) {
         gen_push_reg(REG_RAX);
 
-        // Get array base in param reg 0 and index in param reg 1.
+        // Get the array data pointer in R10 and the index in R11.
         type_info_t *type = gen_get_array_subscript_addr(left);
 
         gen_pop_reg(REG_RAX);
 
         // Store rax in the array item.
-        asm_emit_indexed_store(REG_RAX, g_assembler.param_regs[0],
-            g_assembler.param_regs[1], type->num_bytes);
+        asm_emit_indexed_store(REG_RAX, REG_R10, REG_R11, type->num_bytes);
     }
     else {
         ABORT("LHS of assignment must be either an identifier or an array subscript.");
@@ -146,12 +145,13 @@ static void gen_assignment(ast_node_t *node) {
 
 static void gen_binary_op(ast_node_t *node) {
     gen_node(node->binary_op.left);
-    asm_emit_mov_reg_reg(g_assembler.param_regs[0], REG_RAX);
+    gen_push_reg(REG_RAX);
     gen_node(node->binary_op.right);
+    gen_pop_reg(REG_R10);
 
     switch (node->binary_op.op) {
     case TOKEN_PLUS:
-        asm_emit_arithmetic(REG_RAX, g_assembler.param_regs[0], node->binary_op.op);
+        asm_emit_arithmetic(REG_RAX, REG_R10, node->binary_op.op);
         break;
     default:
         ABORT("Unknown binary op.");
@@ -168,9 +168,10 @@ static void gen_identifier(ast_node_t *node) {
 
 static void gen_compare(ast_node_t *node) {
     gen_node(node->compare_op.left);
-    asm_emit_mov_reg_reg(g_assembler.param_regs[0], REG_RAX);
+    gen_push_reg(REG_RAX);
     gen_node(node->compare_op.right);
-    asm_emit_arithmetic(REG_RAX, g_assembler.param_regs[0], TOKEN_MINUS);
+    gen_pop_reg(REG_R10);
+    asm_emit_arithmetic(REG_RAX, REG_R10, TOKEN_MINUS);
 }
 
 static void gen_block(ast_node_t *node) {
@@ -238,24 +239,24 @@ static void gen_while_loop(ast_node_t *node) {
     asm_patch_je(jeq_end_offset, g_assembler.binary_size);
 }
 
-// Gets array base address in param reg 0 and index in param reg 1.
+// Gets the array data pointer in R10 and the index in R11.
 static type_info_t *gen_get_array_subscript_addr(ast_node_t *node) {
     ast_node_t *target = node->array_subscript.target;
     ASSERT(target->type == NODE_IDENTIFIER);
     type_info_t *target_type = lscope_get_variable(&target->identifier.name);
     ASSERT(target_type->is_array);
-    unsigned target_stack_offset = sframe_get_variable_offset(&target->identifier.name);
+    unsigned array_end_offset = sframe_get_variable_offset(&target->identifier.name) + sizeof(darray_t);
 
-    // Get the index we're targeting into param reg 1.
     gen_node(node->array_subscript.index_expr);
-    asm_emit_mov_reg_reg(g_assembler.param_regs[1], REG_RAX);
+    asm_emit_mov_reg_reg(REG_R11, REG_RAX);
 
-    // Bounds checking
-    asm_emit_cmp_reg_stack_value(g_assembler.param_regs[1], target_stack_offset + 8);
+    // Read the count from its frame slot so expression pushes cannot move it.
+    unsigned count_offset = array_end_offset - offsetof(darray_t, num_items) - sizeof(unsigned);
+    asm_emit_mov_stack_to_reg(REG_R10, count_offset, sizeof(unsigned));
+    asm_emit_cmp_reg_reg(REG_R10, REG_R11);
     asm_emit_jae_imm(g_assembler.out_of_bounds_thunk_offset);
 
-    // Get the array's data pointer into rcx.
-    asm_emit_mov_stack_to_reg(g_assembler.param_regs[0], target_stack_offset + 8, sizeof(u64));
+    asm_emit_mov_stack_to_reg(REG_R10, array_end_offset - sizeof(void *), sizeof(void *));
 
     return target_type;
 }
@@ -263,8 +264,7 @@ static type_info_t *gen_get_array_subscript_addr(ast_node_t *node) {
 static void gen_array_subscript_read(ast_node_t *node) {
     type_info_t *target_type = gen_get_array_subscript_addr(node);
 
-    // Do rax = mem[param reg 0 + rax * num_bytes]
-    asm_emit_indexed_load(REG_RAX, g_assembler.param_regs[0], REG_RAX, target_type->num_bytes);
+    asm_emit_indexed_load(REG_RAX, REG_R10, REG_R11, target_type->num_bytes);
 }
 
 static void gen_node(ast_node_t *node) {

@@ -132,19 +132,30 @@ void asm_emit_mov_reg_to_stack(asm_reg_t src_reg, unsigned stack_offset, unsigne
 }
 
 void asm_emit_mov_stack_to_reg(asm_reg_t dst_reg, unsigned stack_offset, unsigned num_bytes) {
-    ASSERT(dst_reg < REG_R8);
+    ASSERT((unsigned)dst_reg <= REG_R11);
     i64 relative_addr = -(i64)stack_offset - (i64)num_bytes;
     if (!fits_in_s8(relative_addr))
         ABORT("Only 8-bit stack offsets are supported.");
 
+    u8 modrm = 0x45 | ((dst_reg & 7) << 3);
     switch (num_bytes) {
     case 8:
         // eg mov rax, qword ptr [rbp + relative_addr]
-        emit_bytes((u8[]){ 0x48, 0x8b, 0x45 + (dst_reg << 3), (i8)relative_addr }, 4);
+        emit_bytes((u8[]){ dst_reg >= REG_R8 ? 0x4c : 0x48, 0x8b, modrm, (i8)relative_addr }, 4);
+        break;
+    case 4:
+        // A 32-bit MOV also clears the upper half of the destination.
+        if (dst_reg >= REG_R8)
+            emit_bytes((u8[]){ 0x44, 0x8b, modrm, (i8)relative_addr }, 4);
+        else
+            emit_bytes((u8[]){ 0x8b, modrm, (i8)relative_addr }, 3);
         break;
     case 1:
-        // eg mov al, byte ptr [rbp + relative_addr]
-        emit_bytes((u8[]){ 0xf, 0xb6, 0x45 + (dst_reg << 3), (i8)relative_addr }, 4);
+        // eg movzx eax, byte ptr [rbp + relative_addr]
+        if (dst_reg >= REG_R8)
+            emit_bytes((u8[]){ 0x44, 0x0f, 0xb6, modrm, (i8)relative_addr }, 5);
+        else
+            emit_bytes((u8[]){ 0x0f, 0xb6, modrm, (i8)relative_addr }, 4);
         break;
     default:
         ABORT("Unsupported reg width.");
