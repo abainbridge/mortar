@@ -31,7 +31,7 @@ static void print_with_line_numbers(char const *str) {
 
 static void run_test(char const *source_code, bool expect_success) {
     bool success = true;
-    
+
     printf("### Code\n");
     print_with_line_numbers(source_code);
     ast_node_t *ast = parser_parse(source_code);
@@ -65,8 +65,10 @@ static void run_test(char const *source_code, bool expect_success) {
 end:
     if (success == expect_success)
         printf("Passed\n\n");
-    else
+    else {
         printf("FAILED !!!\n\n");
+        exit(0);
+    }
 
     puts("-----------------------------\n");
 }
@@ -81,7 +83,7 @@ int main() {
     run_test("}", false);
     run_test("{ }", true);
     run_test("{ ; }", true);
-    
+
     // Expressions
     run_test("{ 1 }", false);
     run_test("{ 1; }", true);
