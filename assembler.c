@@ -110,22 +110,24 @@ void asm_emit_stack_dealloc(u8 num_bytes) {
 }
 
 void asm_emit_mov_reg_to_stack(asm_reg_t src_reg, unsigned stack_offset, unsigned num_bytes) {
-    ASSERT(src_reg < REG_R8);
+    if (num_bytes != 1 && num_bytes != 8)
+        ABORT("Unsupported reg width.");
+
     i64 relative_addr = -(i64)stack_offset - (i64)num_bytes;
     if (!fits_in_s8(relative_addr))
         ABORT("Only 8-bit stack offsets are supported.");
 
-    switch (num_bytes) {
-    case 8:
-        // eg mov qword ptr [rbp + stack_offset], src_reg
-        emit_bytes((u8[]){ 0x48, 0x89, 0x45 + (src_reg << 3), (i8)relative_addr }, 4);
-        break;
-    case 1:
-        // eg mov byte ptr [rbp + stack_offset], al
-        emit_bytes((u8[]){ 0x88, 0x45 + (src_reg << 3), (i8)relative_addr }, 3);
-        break;
-    default:
-        ABORT("Unsupported reg width.");
+    u8 disp8 = (u8)(i8)relative_addr;
+    unsigned reg_code = src_reg & 0x7;
+    u8 modrm = (u8)(0x45 + (reg_code << 3));
+    bool is_ext = (src_reg >= REG_R8);
+
+    if (num_bytes == 8) {
+        u8 rex = is_ext ? 0x4c : 0x48; // REX.W=1, REX.R=is_ext
+        emit_bytes((u8[]){ rex, 0x89, modrm, disp8 }, 4);
+    } else { // num_bytes == 1
+        u8 rex = is_ext ? 0x44 : 0x40; // REX.W=0, REX.R=is_ext (enables SPL/BPL/SIL/DIL)
+        emit_bytes((u8[]){ rex, 0x88, modrm, disp8 }, 4);
     }
 }
 
@@ -179,106 +181,87 @@ void asm_emit_zero_stack_range(unsigned stack_offset, unsigned num_bytes) {
 }
 
 void asm_emit_push_reg(asm_reg_t reg) {
-    ASSERT(reg < REG_R8);
-    u8 c[1] = { 0x50 + reg };
-    emit_bytes(c, 1);
+    ASSERT((unsigned)reg <= REG_R11);
+    u8 c[] = { 0x41, 0x50 + (reg & 7) }; // REX.B prefix and PUSH opcode.
+    if (reg >= REG_R8)
+        emit_bytes(c, 2);
+    else
+        emit_bytes(c + 1, 1);
 }
 
 void asm_emit_pop_reg(asm_reg_t reg) {
-    ASSERT(reg < REG_R8);
-    u8 c[1] = { 0x58 + reg };
-    emit_bytes(c, 1);
+    ASSERT((unsigned)reg <= REG_R11);
+    u8 c[] = { 0x41, 0x58 + (reg & 7) }; // REX.B prefix and POP opcode.
+    if (reg >= REG_R8)
+        emit_bytes(c, 2);
+    else
+        emit_bytes(c + 1, 1);
 }
 
 void asm_emit_mov_reg_reg(asm_reg_t dst_reg, asm_reg_t src_reg) {
-    ASSERT(dst_reg < REG_R8);
-    ASSERT(src_reg < REG_R8);
+    ASSERT((unsigned)dst_reg <= REG_R11);
+    ASSERT((unsigned)src_reg <= REG_R11);
     u8 c[3] = { 0x48, 0x89 };
-    c[2] = 0xc0 | (src_reg << 3) | dst_reg; // 0xc0 = ModR/M byte: register-direct mode
+    if (src_reg >= REG_R8)
+        c[0] |= 0x04; // REX.R extends the ModR/M reg field.
+    if (dst_reg >= REG_R8)
+        c[0] |= 0x01; // REX.B extends the ModR/M r/m field.
+    c[2] = 0xc0 | ((src_reg & 7) << 3) | (dst_reg & 7); // Register-direct ModR/M.
     emit_bytes(c, 3);
 }
 
 void asm_emit_mov_imm_64(asm_reg_t dst_reg, u64 val) {
+    ASSERT((unsigned)dst_reg <= REG_R11);
     // todo: optimized versions for immediate that fits in 8 bits, etc.
 
-    u8 c[2];
-    if (dst_reg < REG_R8)
-        c[0] = 0x48;
-    else
-        c[0] = 0x49;
-    c[1] = 0xb8 + (dst_reg & 7);
-
+    u8 c[] = { dst_reg >= REG_R8 ? 0x49 : 0x48, 0xb8 + (dst_reg & 7) };
     emit_bytes(c, 2);
     emit_bytes(&val, 8);
 }
 
+static void emit_indexed_mov(asm_reg_t reg, asm_reg_t base_reg, asm_reg_t idx_reg, unsigned num_bytes, bool is_load) {
+    ASSERT((unsigned)reg <= REG_R11);
+    ASSERT((unsigned)base_reg <= REG_R11);
+    ASSERT((unsigned)idx_reg <= REG_R11 && idx_reg != REG_RSP);
+    ASSERT(num_bytes == 1 || num_bytes == 8);
+
+    bool is_qword = (num_bytes == 8);
+    bool needs_disp8 = (base_reg == REG_RBP); // RBP needs an explicit displacement in a SIB address.
+    u8 rex = is_qword ? 0x48 : 0x40;
+    if (reg >= REG_R8)
+        rex |= 0x04; // REX.R extends the ModR/M reg field.
+    if (idx_reg >= REG_R8)
+        rex |= 0x02; // REX.X extends the SIB index.
+    if (base_reg >= REG_R8)
+        rex |= 0x01; // REX.B extends the SIB base.
+
+    u8 c[6];
+    unsigned size = 0;
+    bool needs_low_byte_rex = !is_load && !is_qword && reg >= REG_RSP; // Selects SPL/BPL/SIL/DIL for registers 4–7.
+    if (rex != 0x40 || needs_low_byte_rex)
+        c[size++] = rex;
+    if (is_load) {
+        if (!is_qword)
+            c[size++] = 0x0f; // MOVZX to a 32-bit destination also clears its upper 32 bits.
+        c[size++] = is_qword ? 0x8b : 0xb6;
+    } else {
+        c[size++] = is_qword ? 0x89 : 0x88;
+    }
+    c[size++] = (needs_disp8 ? 0x44 : 0x04) | ((reg & 7) << 3); // ModR/M selects SIB addressing.
+    c[size++] = (is_qword ? 0xc0 : 0x00) | ((idx_reg & 7) << 3) | (base_reg & 7);
+    if (needs_disp8)
+        c[size++] = 0;
+    emit_bytes(c, size);
+}
+
 // Useful for a = b[c]
 void asm_emit_indexed_load(asm_reg_t dst_reg, asm_reg_t base_reg, asm_reg_t idx_reg, unsigned num_bytes) {
-    ASSERT(dst_reg < REG_R8);
-    ASSERT(base_reg < REG_R8);
-    ASSERT(idx_reg < REG_R8);
-
-    if (num_bytes == 1) {
-        // eg movzx eax, byte ptr [rcx + rdx]
-        u8 c[4] = {
-            0x0f, 0xb6, // Move 8-bit mem to 64-bit reg with zero extension
-            0x04,       // ModR/M Byte. 00 (Memory addressing with no displacement), 000 (src reg), 100 (SIB byte follows)
-            0x00        // SIB byte. 00 (scale=1), 000 (index reg), 000 (base reg)
-        };
-
-        c[2] |= dst_reg << 3;
-        c[3] |= (idx_reg << 3) | base_reg;
-        emit_bytes(c, 4);
-    }
-    else {
-        ASSERT(num_bytes == 8);
-        // eg mov rax, qword ptr [rcx + rdx]
-        u8 c[4] = {
-            0x48,   // 64-bit operands
-            0x8b,   // mov opcode
-            0x04,   // ModR/M Byte. 00 (Memory addressing with no displacement), 000 (src reg), 100 (SIB byte follows)
-            0xc0    // SIB byte. 11 (scale=8), 000 (index reg), 000 (base reg)
-        };
-
-        c[2] |= dst_reg << 3;
-        c[3] |= (idx_reg << 3) | base_reg;
-        emit_bytes(c, 4);
-    }
+    emit_indexed_mov(dst_reg, base_reg, idx_reg, num_bytes, true);
 }
 
 // Useful for a[b] = c
 void asm_emit_indexed_store(asm_reg_t src_reg, asm_reg_t base_reg, asm_reg_t idx_reg, unsigned num_bytes) {
-    ASSERT(src_reg < REG_R8);
-    ASSERT(base_reg < REG_R8);
-    ASSERT(idx_reg < REG_R8);
-
-    if (num_bytes == 1) {
-        // eg mov byte ptr[rcx + rax], al
-        u8 c[3] = {
-            0x88,   // Move 8-bit reg to 8-bit reg or mem
-            0x04,   // ModR/M Byte. 00 (Memory addressing with no displacement), 000 (src reg), 100 (SIB byte follows)
-            0x00    // SIB byte. 00 (scale=1), 000 (index reg), 000 (base reg)
-        };
-
-        c[1] |= src_reg << 3;
-        c[2] |= (idx_reg << 3) | base_reg;
-        emit_bytes(c, 3);
-    }
-    else {
-        ASSERT(num_bytes == 8);
-
-        // eg mov qword ptr[rcx + rax], rax
-        u8 c[4] = {
-            0x48,   // 64-bit operands
-            0x89,   // opcode
-            0x04,   // ModR/M Byte. 00 (Memory addressing with no displacement), 000 (src reg), 100 (SIB byte follows)
-            0xc0    // SIB byte. 11 (scale=8), 000 (index reg), 000 (base reg)
-        };
-
-        c[2] |= src_reg << 3;
-        c[3] |= (idx_reg << 3) | base_reg;
-        emit_bytes(c, 4);
-    }
+    emit_indexed_mov(src_reg, base_reg, idx_reg, num_bytes, false);
 }
 
 void asm_emit_call_rax(void) {
@@ -292,32 +275,40 @@ void asm_emit_ret(void) {
 }
 
 void asm_emit_cmp_reg_reg(asm_reg_t lhs_reg, asm_reg_t rhs_reg) {
-    ASSERT(lhs_reg < REG_R8);
-    ASSERT(rhs_reg < REG_R8);
+    ASSERT((unsigned)lhs_reg <= REG_R11);
+    ASSERT((unsigned)rhs_reg <= REG_R11);
     u8 c[3] = { 0x48, 0x39, 0xc0 };
-    c[2] |= (lhs_reg << 3) | rhs_reg;
+    if (lhs_reg >= REG_R8)
+        c[0] |= 0x04; // REX.R extends the ModR/M reg field.
+    if (rhs_reg >= REG_R8)
+        c[0] |= 0x01; // REX.B extends the ModR/M r/m field.
+    c[2] |= ((lhs_reg & 7) << 3) | (rhs_reg & 7);
     emit_bytes(c, 3);
 }
 
 void asm_emit_cmp_reg_stack_value(asm_reg_t reg, unsigned stack_offset) {
-    ASSERT(reg < REG_R8);
+    ASSERT((unsigned)reg <= REG_R11);
     if (!fits_in_s8(stack_offset))
         ABORT("Relative offset too big.");
     u8 c[5] = {
-        0x48, // 64-bit operand
+        reg >= REG_R8 ? 0x4c : 0x48, // REX.W with REX.R for an extended register
         0x3b // CMP r64, r/m64
     };
-    c[2] = 0x44 | (reg << 3); // ModR/M byte: mod=01 (displacement), reg=reg, r/m=SIB
+    c[2] = 0x44 | ((reg & 7) << 3); // ModR/M byte: mod=01 (displacement), reg=reg, r/m=SIB
     c[3] = 0x24; // SIB byte: scale=0, index=none, base=rsp
     c[4] = stack_offset;
     emit_bytes(c, 5);
 }
 
 void asm_emit_test_reg_is_zero(asm_reg_t reg) {
-    ASSERT(reg < REG_R8);
+    ASSERT((unsigned)reg <= REG_R11);
     // We use "test reg, reg" rather than "cmp reg, 0" because it is 1 byte shorter.
-    u8 c[3] = { 0x48, 0x85, 0xc0 };
-    c[2] |= (reg << 3) | reg;
+    u8 reg_code = reg & 7;
+    u8 c[3] = {
+        reg >= REG_R8 ? 0x4d : 0x48, // REX.W with both REX.R and REX.B for an extended register
+        0x85,
+        0xc0 | (reg_code << 3) | reg_code
+    };
     emit_bytes(c, 3);
 }
 
@@ -374,9 +365,13 @@ void asm_emit_jmp_rax(void) {
 }
 
 void asm_emit_arithmetic(asm_reg_t dst_reg, asm_reg_t src_reg, TokenType operation) {
-    ASSERT(dst_reg < REG_R8);
-    ASSERT(src_reg < REG_R8);
+    ASSERT((unsigned)dst_reg <= REG_R11);
+    ASSERT((unsigned)src_reg <= REG_R11);
     u8 c[3] = { 0x48 };
+    if (src_reg >= REG_R8)
+        c[0] |= 0x04; // REX.R extends the ModR/M reg field.
+    if (dst_reg >= REG_R8)
+        c[0] |= 0x01; // REX.B extends the ModR/M r/m field.
 
     switch (operation) {
     case TOKEN_PLUS:
@@ -389,24 +384,20 @@ void asm_emit_arithmetic(asm_reg_t dst_reg, asm_reg_t src_reg, TokenType operati
         ABORT("Unknown arithmetic operation.");
     }
 
-    c[2] = 0xc0 | // Mod = 11
-        (src_reg << 3) |
-        dst_reg;
+    c[2] = 0xc0 | ((src_reg & 7) << 3) | (dst_reg & 7); // Register-direct ModR/M.
     emit_bytes(c, 3);
 }
 
 void asm_emit_lea(asm_reg_t dst_reg, asm_reg_t src_reg, u8 displacement) {
-    // Example: lea rdx, [rsp+54h]
-    //
-    // Byte(Hex)  Field Name      Description
-    // 48         REX.W Prefix    Sets 64 - bit operand size(REX.W = 1).
-    // 8D         Opcode          Specifies the LEA instruction.
-    // 54         ModR / M        Mod = 01 (8 - bit displacement follows), Reg = 010 (rdx), R / M = 100 (Use SIB byte).
-    // 24         SIB             Scale = 00 (\D71), Index = 100 (None), Base = 100 (rsp).
-    // 54         Displacement    8 - bit immediate value for + 0x54 (84 decimal).
+    ASSERT((unsigned)dst_reg <= REG_R11);
+    ASSERT((unsigned)src_reg <= REG_R11);
     u8 c[5] = { 0x48, 0x8d };
-    c[2] = 0x40 + (dst_reg << 3) + 4;
-    c[3] = 0x20 + src_reg;
+    if (dst_reg >= REG_R8)
+        c[0] |= 0x04; // REX.R extends the destination.
+    if (src_reg >= REG_R8)
+        c[0] |= 0x01; // REX.B extends the SIB base.
+    c[2] = 0x44 | ((dst_reg & 7) << 3); // ModR/M selects a SIB byte and disp8.
+    c[3] = 0x20 | (src_reg & 7); // SIB with no index register.
     c[4] = displacement;
     emit_bytes(c, 5);
 }

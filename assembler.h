@@ -16,6 +16,9 @@ typedef enum {
     REG_RDI,
 
     REG_R8 = 8,
+    REG_R9,
+    REG_R10,
+    REG_R11,
 } asm_reg_t;
 
 
