@@ -299,14 +299,16 @@ void asm_emit_cmp_reg_reg(asm_reg_t lhs_reg, asm_reg_t rhs_reg) {
     emit_bytes(c, 3);
 }
 
-void asm_emit_cmp_rdx_stack_value(unsigned stack_offset) {
+void asm_emit_cmp_reg_stack_value(asm_reg_t reg, unsigned stack_offset) {
+    ASSERT(reg < REG_R8);
     if (!fits_in_s8(stack_offset))
         ABORT("Relative offset too big.");
     u8 c[5] = {
         0x48, // 64-bit operand
-        0x3b, // CMP r64, r/m64
-        0x54, 0x24 // [rsp] addressing via ModR/M + SIB
+        0x3b // CMP r64, r/m64
     };
+    c[2] = 0x44 | (reg << 3); // ModR/M byte: mod=01 (displacement), reg=reg, r/m=SIB
+    c[3] = 0x24; // SIB byte: scale=0, index=none, base=rsp
     c[4] = stack_offset;
     emit_bytes(c, 5);
 }

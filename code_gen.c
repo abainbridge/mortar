@@ -238,7 +238,7 @@ static void gen_while_loop(ast_node_t *node) {
     asm_patch_je(jeq_end_offset, g_assembler.binary_size);
 }
 
-// Gets array base address in rcx and index in rdx.
+// Gets array base address in param reg 0 and index in param reg 1.
 static type_info_t *gen_get_array_subscript_addr(ast_node_t *node) {
     ast_node_t *target = node->array_subscript.target;
     ASSERT(target->type == NODE_IDENTIFIER);
@@ -246,12 +246,12 @@ static type_info_t *gen_get_array_subscript_addr(ast_node_t *node) {
     ASSERT(target_type->is_array);
     unsigned target_stack_offset = sframe_get_variable_offset(&target->identifier.name);
 
-    // Get the index we're targeting into rdx.
+    // Get the index we're targeting into param reg 1.
     gen_node(node->array_subscript.index_expr);
     asm_emit_mov_reg_reg(g_assembler.param_regs[1], REG_RAX);
 
     // Bounds checking
-    asm_emit_cmp_rdx_stack_value(target_stack_offset + 8);
+    asm_emit_cmp_reg_stack_value(g_assembler.param_regs[1], target_stack_offset + 8);
     asm_emit_jae_imm(g_assembler.out_of_bounds_thunk_offset);
 
     // Get the array's data pointer into rcx.
@@ -263,7 +263,7 @@ static type_info_t *gen_get_array_subscript_addr(ast_node_t *node) {
 static void gen_array_subscript_read(ast_node_t *node) {
     type_info_t *target_type = gen_get_array_subscript_addr(node);
 
-    // Do rax = mem[rcx + rax * num_bytes]
+    // Do rax = mem[param reg 0 + rax * num_bytes]
     asm_emit_indexed_load(REG_RAX, g_assembler.param_regs[0], REG_RAX, target_type->num_bytes);
 }
 
