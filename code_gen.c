@@ -77,22 +77,20 @@ static void gen_function_call_member_expr(ast_node_t *fc) {
     if (strview_cmp_cstr(&me->member_expr.member_name, "append")) {
         ASSERT(fc->func_call.parameters.num_items == 1);
 
-        // Call darray_append(darray_struct, fc->parameters[0])
+        // Call darray_append(darray_struct, fc->parameters[0], target_type->num_bytes)
         // darray_struct goes in param reg 0
         // result of parameter eval needs to be copied to the stack, then we
         //   pass its address in param reg 1
         // size of item we're appending goes in param reg 2
 
-        // First eval the param expression
-        gen_node(fc->func_call.parameters.data[0]);
-
-        // Before we push the param to the stack, put the address of the darray
-        // in param reg 0. If we do it after the push, we'll calculate the
-        // address wrong.
+        // Put the address of the darray in param reg 0.
         unsigned darray_offset = sframe_get_variable_offset(&target_name);
         asm_emit_lea(g_assembler.param_regs[0], REG_RBP, -(darray_offset + sizeof(darray_t)));
 
-        // Now put the param on the stack and get its address in param reg 1
+        // Eval the param expression
+        gen_node(fc->func_call.parameters.data[0]);
+
+        // Put the param on the stack and get its address in param reg 1
         gen_push_reg(REG_RAX);
         asm_emit_mov_reg_reg(g_assembler.param_regs[1], REG_RSP);
 
@@ -188,18 +186,18 @@ static void gen_string_literal(ast_node_t *node) {
 static void gen_function_call(ast_node_t *node) {
     ASSERT(node->type == NODE_FUNCTION_CALL);
 
-    // Visit each child node. Each visit will result in an integer/pointer on the stack.
-    ASSERT(node->func_call.parameters.num_items <= 4);
-    for (unsigned i = 0; i < node->func_call.parameters.num_items; i++) {
-        gen_node(node->func_call.parameters.data[i]);
-        // todo
-        // Get parameters from the stack and into registers RCX, RDX, R8, R9.
-        asm_reg_t dst_reg = g_assembler.param_regs[i];
-        asm_emit_mov_reg_reg(dst_reg, REG_RAX);
-    }
-
     switch (node->func_call.callee->type) {
     case NODE_IDENTIFIER:
+        // Visit each child node. Each visit will result in an integer/pointer on the stack.
+        ASSERT(node->func_call.parameters.num_items <= 4);
+        for (unsigned i = 0; i < node->func_call.parameters.num_items; i++) {
+            gen_node(node->func_call.parameters.data[i]);
+            // todo
+            // Get parameters from the stack and into registers RCX, RDX, R8, R9.
+            asm_reg_t dst_reg = g_assembler.param_regs[i];
+            asm_emit_mov_reg_reg(dst_reg, REG_RAX);
+        }
+
         gen_func_call_helper((u64)puts);
         break;
     case NODE_MEMBER_EXPR:
