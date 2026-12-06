@@ -107,7 +107,7 @@ bool tokenizer_next_token(void) {
         }
         int length = (int)(c - start_c);
         current_token.lexeme = strview_create(start_c, length);
-        
+
         if (strview_cmp_cstr(&current_token.lexeme, "while"))
             current_token.type = TOKEN_WHILE;
         else
@@ -118,43 +118,42 @@ bool tokenizer_next_token(void) {
     if (*c == '"')
         return get_string();
 
-    if (*c == '!') {
-        next_char();
-        if (*c == '=') {
-            next_char();
-            current_token.type = TOKEN_NOT_EQUALS;
-            return true;
+    if (c[1] == '=') {
+        switch (*c) {
+            case '!':
+            case '=':
+            case '<':
+            case '>':
+                current_token.type = TOKEN_COMPARISON;
+                current_token.lexeme = strview_create(c, 2);
+                next_char();
+                next_char();
+                return true;
         }
-
-        current_token.type = TOKEN_EXCLAMATION;
     }
 
     switch (*c) {
-    case ';': current_token.type = TOKEN_SEMICOLON; next_char(); break;
-    case '=':
-        if (c[1] == '=') {
-            current_token.type = TOKEN_EQUALS;
-            next_char();
-        }
-        else {
-            current_token.type = TOKEN_ASSIGN;
-        }
+    case '>':
+    case '<':
+        current_token.type = TOKEN_COMPARISON;
         next_char();
         break;
+
+    case ';':
+    case '=':
     case '+':
     case '-':
     case '*':
     case '/':
+    case '!':
     case '(':
     case ')':
     case '{':
     case '}':
     case '[':
     case ']':
-    case '<':
-    case '>':
-    case ',': 
-    case '.': 
+    case ',':
+    case '.':
         current_token.type = *c;
         next_char();
         break;
@@ -188,7 +187,7 @@ char const *tokenizer_get_name_from_type(TokenType t) {
     case TOKEN_IDENTIFIER: return "Identifier";
     case TOKEN_NUMBER: return "Number";
     case TOKEN_STRING: return "String";
-    case TOKEN_EQUALS: return "==";
+    case TOKEN_COMPARISON: return "Comparison";
     case TOKEN_SEMICOLON: return ";";
     case TOKEN_ASSIGN: return "Assignment";
     case TOKEN_PLUS: return "+";

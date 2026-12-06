@@ -311,6 +311,33 @@ void asm_emit_test_reg_is_zero(asm_reg_t reg) {
     emit_bytes(c, 3);
 }
 
+void asm_emit_set(strview_t comparison) {
+    static const struct {
+        const char *lexeme;
+        u8 opcode;
+    } conditions[] = {
+        { "==", 0x94 }, // SETE
+        { "!=", 0x95 }, // SETNE
+        { "<",  0x92 }, // SETB
+        { "<=", 0x96 }, // SETBE
+        { ">",  0x97 }, // SETA
+        { ">=", 0x93 }, // SETAE
+    };
+
+    for (unsigned i = 0; i < sizeof(conditions) / sizeof(conditions[0]); ++i) {
+        if (strview_cmp_cstr(&comparison, conditions[i].lexeme)) {
+            u8 c[] = {
+                0x0f, conditions[i].opcode, 0xc0, // SETcc AL
+                0x0f, 0xb6, 0xc0                  // MOVZX EAX, AL also clears the upper half of RAX
+            };
+            emit_bytes(c, sizeof(c));
+            return;
+        }
+    }
+
+    ABORT("Unsupported comparison operation.");
+}
+
 void asm_emit_jmp_imm(unsigned target_offset) {
     int32_t rel_offset32; // VS2013 needs this to be here.
     i64 rel_offset = (i64)target_offset - (i64)g_assembler.binary_size - 5;

@@ -19,7 +19,7 @@ assignment      = postfix "=" expression ;
 
 (* Expressions & Operator Precedence *)
 expression      = equality ;
-equality        = additive [ ( "==" | "!=" ) additive ] ;
+equality        = additive [ ( "==" | "!=" | ">=" | "<=" | ">" | "<" ) additive ] ;
 additive        = unary { ( "+" | "-" ) unary} ;
 
 (* Primaries & Low-level Tokens *)

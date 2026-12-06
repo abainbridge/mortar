@@ -9,8 +9,7 @@ typedef enum {
     TOKEN_IDENTIFIER,
     TOKEN_NUMBER,
     TOKEN_STRING,
-    TOKEN_EQUALS, // ==
-    TOKEN_NOT_EQUALS, // !=
+    TOKEN_COMPARISON, // == != < > <= >=
     TOKEN_WHILE,
     TOKEN_SEMICOLON = ';',
     TOKEN_ASSIGN = '=',
@@ -25,8 +24,6 @@ typedef enum {
     TOKEN_RBRACE = '}',
     TOKEN_LBRACKET = '[',
     TOKEN_RBRACKET = ']',
-    TOKEN_LESS_THAN = '<',
-    TOKEN_GREATER_THAN = '>',
     TOKEN_COMMA = ',',
     TOKEN_DOT = '.',
 } TokenType;

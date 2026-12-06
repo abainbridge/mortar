@@ -169,7 +169,8 @@ static void gen_compare(ast_node_t *node) {
     gen_push_reg(REG_RAX);
     gen_node(node->compare_op.right);
     gen_pop_reg(REG_R10);
-    asm_emit_arithmetic(REG_RAX, REG_R10, TOKEN_MINUS);
+    asm_emit_arithmetic(REG_R10, REG_RAX, TOKEN_MINUS);
+    asm_emit_set(node->token.lexeme);
 }
 
 static void gen_block(ast_node_t *node) {

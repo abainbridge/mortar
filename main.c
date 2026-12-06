@@ -97,9 +97,6 @@ static void run_test_2(char const *source_code, fail_type_t expected_failure) {
 
 
 int main() {
-    //
-    // Parser tests
-
     // Simple blocks
     run_test("{", PARSE, RV_ANY);
     run_test("}", PARSE, RV_ANY);
@@ -111,6 +108,9 @@ int main() {
     run_test("{ 12345; }", NONE, 12345);
     run_test("{ 1 1; }", PARSE, RV_ANY);
     run_test("{ 1 = 1; }", PARSE, RV_ANY);
+    run_test("{ 1 == 1; }", NONE, 1);
+    run_test("{ 1 < 2; }", NONE, 1);
+    run_test("{ 1 >= 2; }", NONE, 0);
     run_test("{ u8 a; a == a; }", NONE, RV_ANY);
     run_test("{ u8 a; a = a == a; }", NONE, RV_ANY);
     run_test("{ u8 a; a = a + a == a; }", NONE, RV_ANY);
@@ -118,6 +118,7 @@ int main() {
     run_test("{ u8 a; a = 1 +; }", PARSE, RV_ANY);
     run_test("{ (); }", PARSE, RV_ANY);
     run_test("{ 1 ++ 2; }", PARSE, RV_ANY);
+    run_test("{ 1 + (2 + (3 + 4)); }", NONE, 10);
 
     run_test("{ puts(\"hello\"); }", NONE, RV_ANY);
 

@@ -273,19 +273,19 @@ static ast_node_t *parse_compare_expression(void) {
     ast_node_t *left = parse_add_expression();
     if (!left) goto error;
 
-    if (current_token.type == TOKEN_EQUALS || current_token.type == TOKEN_NOT_EQUALS) {
-        ast_node_t *equals; // VS2013 insists I have to put this up here.
+    if (current_token.type == TOKEN_COMPARISON) {
+        ast_node_t *comparsion; // VS2013 insists I have to put this up here.
 
-        equals = create_ast_node(NODE_COMPARE, &current_token);
-        equals->compare_op.op = current_token.type;
-        equals->compare_op.left = left;
+        comparsion = create_ast_node(NODE_COMPARE, &current_token);
+        comparsion->compare_op.op = current_token.type;
+        comparsion->compare_op.left = left;
 
         if (!tokenizer_next_token()) goto error;
         right = parse_compare_expression();
         if (!right) goto error;
 
-        equals->compare_op.right = right;
-        return equals;
+        comparsion->compare_op.right = right;
+        return comparsion;
     }
 
     return left;
@@ -586,12 +586,7 @@ void parser_print_ast_node(ast_node_t *node, int indent_level) {
         parser_print_ast_node(node->binary_op.right, indent_level + 2);
         break;
     case NODE_COMPARE:
-        printf("COMPARE: ");
-        switch (node->compare_op.op) {
-        case TOKEN_EQUALS: printf("==\n"); break;
-        case TOKEN_NOT_EQUALS: printf("!=\n"); break;
-        default: printf("UNKNOWN_OP\n"); break;
-        }
+        printf("COMPARE: " SV_FMT "\n", SV_ARG(node->token.lexeme));
         print_ast_indent(indent_level + 1);
         printf("Left:\n");
         parser_print_ast_node(node->binary_op.left, indent_level + 2);
