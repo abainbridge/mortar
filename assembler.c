@@ -285,18 +285,6 @@ void asm_emit_ret(void) {
     emit_bytes(c, 1);
 }
 
-void asm_emit_cmp_reg_reg(asm_reg_t lhs_reg, asm_reg_t rhs_reg) {
-    ASSERT((unsigned)lhs_reg <= REG_R11);
-    ASSERT((unsigned)rhs_reg <= REG_R11);
-    u8 c[3] = { 0x48, 0x39, 0xc0 };
-    if (lhs_reg >= REG_R8)
-        c[0] |= 0x04; // REX.R extends the ModR/M reg field.
-    if (rhs_reg >= REG_R8)
-        c[0] |= 0x01; // REX.B extends the ModR/M r/m field.
-    c[2] |= ((lhs_reg & 7) << 3) | (rhs_reg & 7);
-    emit_bytes(c, 3);
-}
-
 void asm_emit_cmp_reg_stack_value(asm_reg_t reg, unsigned stack_offset) {
     ASSERT((unsigned)reg <= REG_R11);
     if (!fits_in_s8(stack_offset))

@@ -251,7 +251,8 @@ static type_info_t *gen_get_array_subscript_addr(ast_node_t *node) {
     // Read the count from its frame slot so expression pushes cannot move it.
     unsigned count_offset = array_end_offset - offsetof(darray_t, num_items) - sizeof(unsigned);
     asm_emit_mov_stack_to_reg(REG_R10, count_offset, sizeof(unsigned));
-    asm_emit_cmp_reg_reg(REG_R10, REG_R11);
+    // Use RAX for the subtraction and keep the original index in R11.
+    asm_emit_arithmetic(REG_RAX, REG_R10, TOKEN_MINUS);
     asm_emit_jae_imm(g_assembler.out_of_bounds_thunk_offset);
 
     asm_emit_mov_stack_to_reg(REG_R10, array_end_offset - sizeof(void *), sizeof(void *));
