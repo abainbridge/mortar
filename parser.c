@@ -227,7 +227,6 @@ static ast_node_t *parse_unary_expression(void) {
 
     if (current_token.type == TOKEN_EXCLAMATION || current_token.type == TOKEN_MINUS) {
         rv = create_ast_node(NODE_UNARY_OP, &current_token);
-        rv->unary_op.operator = current_token.type;
         if (!tokenizer_next_token()) goto error;
         rv->unary_op.operand = parse_postfix();
         return rv;
@@ -249,7 +248,6 @@ static ast_node_t *parse_add_expression(void) {
         ast_node_t *equals; // VS2013 insists I have to put this up here.
 
         equals = create_ast_node(NODE_BINARY_OP, &current_token);
-        equals->binary_op.op = current_token.type;
         equals->binary_op.left = left;
 
         if (!tokenizer_next_token()) goto error;
@@ -277,7 +275,6 @@ static ast_node_t *parse_compare_expression(void) {
         ast_node_t *comparsion; // VS2013 insists I have to put this up here.
 
         comparsion = create_ast_node(NODE_COMPARE, &current_token);
-        comparsion->compare_op.op = current_token.type;
         comparsion->compare_op.left = left;
 
         if (!tokenizer_next_token()) goto error;
@@ -571,7 +568,7 @@ void parser_print_ast_node(ast_node_t *node, int indent_level) {
         break;
     case NODE_BINARY_OP:
         printf("BINARY_OP: ");
-        switch (node->binary_op.op) {
+        switch (node->token.type) {
         case TOKEN_PLUS: printf("+\n"); break;
         case TOKEN_MINUS: printf("-\n"); break;
         case TOKEN_MULTIPLY: printf("*\n"); break;
@@ -595,7 +592,7 @@ void parser_print_ast_node(ast_node_t *node, int indent_level) {
         parser_print_ast_node(node->binary_op.right, indent_level + 2);
         break;
     case NODE_UNARY_OP:
-        printf("UNARY_OP: %c\n", node->unary_op.operator);
+        printf("UNARY_OP: %c\n", node->token.type);
         parser_print_ast_node(node->unary_op.operand, indent_level + 2);
         break;
     case NODE_BLOCK: {

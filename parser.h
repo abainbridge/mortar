@@ -43,19 +43,16 @@ typedef struct _ast_node_t {
         } assignment;
 
         struct {
-            TokenType op; // The operator token type
             struct _ast_node_t *left;
             struct _ast_node_t *right;
         } binary_op;
 
         struct {
-            TokenType op;
             struct _ast_node_t *left;
             struct _ast_node_t *right;
         } compare_op;
 
         struct {
-            TokenType operator;
             struct _ast_node_t *operand;
         } unary_op;
 

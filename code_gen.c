@@ -147,9 +147,9 @@ static void gen_binary_op(ast_node_t *node) {
     gen_node(node->binary_op.right);
     gen_pop_reg(REG_R10);
 
-    switch (node->binary_op.op) {
+    switch (node->token.type) {
     case TOKEN_PLUS:
-        asm_emit_arithmetic(REG_RAX, REG_R10, node->binary_op.op);
+        asm_emit_arithmetic(REG_RAX, REG_R10, node->token.type);
         break;
     default:
         ABORT("Unknown binary op.");
