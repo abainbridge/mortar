@@ -127,6 +127,8 @@ int main() {
     run_test("{ u8 a; }", NONE, RV_ANY);
     run_test("{ u2 a; }", PARSE, RV_ANY);
     run_test("{ u8 ; }", PARSE, RV_ANY);
+    run_test("{ string[] lines; }", NONE, RV_ANY);
+    run_test("{ u8[][] lines; }", PARSE, RV_ANY);
 
     // Assignment
     run_test("{ u8 a; a = 2; }", NONE, 2);
@@ -142,12 +144,14 @@ int main() {
     run_test("{ while (0) ; }", NONE, RV_ANY);
 
     // Arrays
+    run_test("{ string s; s.append(65); s[0]; }", NONE, 65);
     run_test("{ u8[] a; a.append(6); a.append(7); a[1]; }", NONE, 7);
     run_test("{ u64[] a; a.append(1234); a[0]; }", NONE, 1234);
     run_test("{ u8[] a; a.append(6); a[0] = 2; }", NONE, RV_ANY);
     run_test("{ u64[] a; a.append(6); a.append(7); a[1] = 2; }", NONE, RV_ANY);
     run_test("{ u8[] a; a[0]; }", OUT_OF_BOUNDS, RV_ANY);
     run_test("{ u8[] a; a[0] = 2; }", OUT_OF_BOUNDS, RV_ANY);
+    run_test("{ u8[] a; u64[] b; a.append(6); b.append(7); a[0] + b[0]; }", NONE, 13);
 
     // Semantic analysis tests
     run_test("{ a = 1; }", PARSE, RV_ANY);

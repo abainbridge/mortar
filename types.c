@@ -1,8 +1,15 @@
 // Own header
 #include "types.h"
+#include "darray.h"
 
 
 static hashtab_t g_types;
+
+
+type_info_t types_array_of(type_info_t const *element_type) {
+    type_info_t array_type = { sizeof(darray_t), element_type };
+    return array_type;
+}
 
 
 void types_init(void) {
@@ -10,13 +17,18 @@ void types_init(void) {
 
     static strview_t sv;
 
-    static type_info_t u8 = { 1 };
+    static type_info_t u8 = { 1, NULL };
     sv = strview_create_from_cstring("u8");
     hashtab_put(&g_types, &sv, &u8);
 
-    static type_info_t u64 = { 8 };
+    static type_info_t u64 = { 8, NULL };
     sv = strview_create_from_cstring("u64");
     hashtab_put(&g_types, &sv, &u64);
+
+    static type_info_t string;
+    string = types_array_of(&u8);
+    sv = strview_create_from_cstring("string");
+    hashtab_put(&g_types, &sv, &string);
 }
 
 type_info_t *types_get_obj_type(strview_t *type_name) {

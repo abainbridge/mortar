@@ -1,4 +1,4 @@
-## Motivation 
+## Motivation
 
 1. I want to replace MicroPython as the scripting language in my text editor (Code
 Trowel) because it adds hundreds of kbytes (*) to the exe size and programs it
@@ -10,6 +10,9 @@ http://www.cs.columbia.edu/~sedwards/classes/2018/4115-fall/microc.pdf and
 thought I should implement a programming language.
 
 3. I want to learn stuff and be creative.
+
+\* The "hundreds of kbytes" figure includes the portion of the C standard
+library that MicroPython depends on that otherwise my Text Editor would not.
 
 
 ## The experiment
@@ -71,7 +74,20 @@ terminate before control is returned to the editor. ie they run for a very
 short time. A simple arena allocator that is freed on return is fine for my
 needs.
 
---------------
 
-\* The "hundreds of kbytes" figure includes the portion of the C standard
-library that MicroPython depends on that otherwise my Text Editor would not.
+## Design decisions
+
+* Arrays:
+
+** Declared as <type>[], eg u8[].
+
+** An array owns the storage for its elements. When an array value is assigned
+to a variable, appended to another array, or stored in an existing element, the
+destination receives an independent copy. Array-valued elements are copied
+recursively. A write through an indexed expression, such as lines[i][j] = byte,
+modifies the element in place.
+
+** There is no syntax to declare multi-dimensional arrays. ie "u8[][] foo;" is
+not allowed. This might change.
+
+* string is a built-in type, based on u8[].

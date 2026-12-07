@@ -335,11 +335,11 @@ static ast_node_t *parse_expression(void) {
     return parse_compare_expression();
 }
 
-static ast_node_t *parse_variable_declaration(type_info_t *obj_type) {
+static ast_node_t *parse_variable_declaration(type_info_t const *obj_type) {
     ast_node_t *node = NULL;
 
     // Get type modifiers, eg array brackets
-    bool is_array = false;
+    type_info_t declaration_type = *obj_type;
     if (!tokenizer_next_token()) return NULL;
     if (current_token.type == TOKEN_LBRACKET) {
         if (!tokenizer_next_token()) return NULL;
@@ -348,15 +348,17 @@ static ast_node_t *parse_variable_declaration(type_info_t *obj_type) {
         }
 
         if (!tokenizer_next_token()) return NULL;
-        is_array = true;
+        declaration_type = types_array_of(obj_type);
     }
+
+    if (current_token.type != TOKEN_IDENTIFIER)
+        return report_error("Expected variable name. Got ", &current_token);
 
     if (lscope_get_variable(&current_token.lexeme))
         return report_error("Duplicate declaration of variable ", &current_token);
 
     node = create_ast_node(NODE_VARIABLE_DECLARATION, &current_token);
-    node->var_decl.type_info = *obj_type;
-    node->var_decl.type_info.is_array = is_array;
+    node->var_decl.type_info = declaration_type;
     node->var_decl.identifier_name = current_token.lexeme;
 
     // Store the variable and type
@@ -616,13 +618,13 @@ void parser_print_ast_node(ast_node_t *node, int indent_level) {
             parser_print_ast_node(node->func_call.parameters.data[i], indent_level + 2);
         break;
     case NODE_VARIABLE_DECLARATION:
-        if (node->var_decl.type_info.is_array) {
-            printf("VARIABLE DECL: " SV_FMT ", array, item num_bytes=%d\n",
+        if (node->var_decl.type_info.element_type) {
+            printf("VARIABLE DECL: " SV_FMT ", array, item num_bytes=%u\n",
                 SV_ARG(node->var_decl.identifier_name),
-                node->var_decl.type_info.num_bytes);
+                node->var_decl.type_info.element_type->num_bytes);
         }
         else {
-            printf("VARIABLE DECL: " SV_FMT ", num_bytes=%d\n",
+            printf("VARIABLE DECL: " SV_FMT ", num_bytes=%u\n",
                 SV_ARG(node->var_decl.identifier_name),
                 node->var_decl.type_info.num_bytes);
         }
