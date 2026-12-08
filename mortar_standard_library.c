@@ -1,30 +1,27 @@
 #include "mortar_standard_library.h"
 
+#include "hash_table.h"
 #include "strview.h"
 #include <stdio.h>
 
 
-typedef struct {
-    char const *mortar_name;
-    u64 func_ptr;
-} func_addr_t;
+static hashtab_t g_func_addrs;
 
-static func_addr_t g_func_addrs[] = {
-    { "print", (u64)msl_print },
-    { "println", (u64)msl_println },
+
+static void init_func_addrs(void) {
+    g_func_addrs = hashtab_create();
+    strview_t sv;
+    sv = strview_create_from_cstring("print"); hashtab_put(&g_func_addrs, &sv, msl_print);
+    sv = strview_create_from_cstring("println"); hashtab_put(&g_func_addrs, &sv, msl_println);
 };
 
 
 u64 msl_get_func_addr(strview_t const *mortar_name) {
-    printf("looking for " SV_FMT "\n", SV_ARG(*mortar_name));
-    for (unsigned i = 0; i < ARRAY_LEN(g_func_addrs); i++) {
-        printf("considering %s\n", g_func_addrs[i].mortar_name);
-        if (strview_cmp_cstr(mortar_name, g_func_addrs[i].mortar_name)) {
-            return g_func_addrs[i].func_ptr;
-        }
-    }
+    if (!g_func_addrs.count)
+        init_func_addrs();
 
-    return 0;
+    printf("looking for " SV_FMT "\n", SV_ARG(*mortar_name));
+    return (u64)hashtab_get(&g_func_addrs, mortar_name);
 }
 
 unsigned msl_print(strview_t *fmt) {
