@@ -18,16 +18,16 @@ void types_init(void) {
     static strview_t sv;
 
     static type_info_t u8 = { 1, NULL };
-    sv = strview_create_from_cstring("u8");
+    sv = strview_create_from_cstr("u8");
     hashtab_put(&g_types, &sv, &u8);
 
     static type_info_t u64 = { 8, NULL };
-    sv = strview_create_from_cstring("u64");
+    sv = strview_create_from_cstr("u64");
     hashtab_put(&g_types, &sv, &u64);
 
     static type_info_t string;
     string = types_array_of(&u8);
-    sv = strview_create_from_cstring("string");
+    sv = strview_create_from_cstr("string");
     hashtab_put(&g_types, &sv, &string);
 }
 

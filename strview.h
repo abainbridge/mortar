@@ -32,7 +32,7 @@ INLINE strview_t strview_create(char const *data, size_t len) {
     return (strview_t){ data, len };
 }
 
-INLINE strview_t strview_create_from_cstring(char const *data) {
+INLINE strview_t strview_create_from_cstr(char const *data) {
     return (strview_t){ data, strlen(data) };
 }
 

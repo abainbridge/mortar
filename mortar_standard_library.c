@@ -11,8 +11,8 @@ static hashtab_t g_func_addrs;
 static void init_func_addrs(void) {
     g_func_addrs = hashtab_create();
     strview_t sv;
-    sv = strview_create_from_cstring("print"); hashtab_put(&g_func_addrs, &sv, msl_print);
-    sv = strview_create_from_cstring("println"); hashtab_put(&g_func_addrs, &sv, msl_println);
+    sv = strview_create_from_cstr("print"); hashtab_put(&g_func_addrs, &sv, msl_print);
+    sv = strview_create_from_cstr("println"); hashtab_put(&g_func_addrs, &sv, msl_println);
 };
 
 
