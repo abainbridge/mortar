@@ -98,17 +98,8 @@ static ast_node_t *parse_statement_or_block(void) {
 static ast_node_t *parse_func_call(ast_node_t *callee) {
     ast_node_t *rv = NULL;
 
-    if (callee->type == NODE_IDENTIFIER) {
-        if (!strview_cmp_cstr(&callee->identifier.name, "puts")) {
-            report_error("No global function called ", &callee->token);
-            goto error;
-        }
-    }
-    else if (callee->type == NODE_MEMBER_EXPR) {
-    }
-    else {
+    if (callee->type != NODE_IDENTIFIER && callee->type != NODE_MEMBER_EXPR)
         ABORT("Bad callee type");
-    }
 
     rv = create_ast_node(NODE_FUNCTION_CALL, &current_token);
     rv->func_call.callee = callee;
@@ -495,8 +486,9 @@ void parser_free_ast(ast_node_t *node) {
     switch (node->type) {
     case NODE_NUMBER:
     case NODE_IDENTIFIER:
-    case NODE_EMPTY:
+    case NODE_STRING_LITERAL:
     case NODE_VARIABLE_DECLARATION:
+    case NODE_EMPTY:
         // No dynamic memory
         break;
     case NODE_ASSIGNMENT:

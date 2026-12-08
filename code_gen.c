@@ -5,6 +5,7 @@
 #include "assembler.h"
 #include "common.h"
 #include "lexical_scope.h"
+#include "mortar_standard_library.h"
 #include "parser.h"
 #include "runner.h"
 #include "stack_frame.h"
@@ -184,7 +185,7 @@ static void gen_block(ast_node_t *node) {
 
 static void gen_string_literal(ast_node_t *node) {
     // Put string_addr in rax
-    asm_emit_mov_imm_64(REG_RAX, (u64)"Hello");// node->string_literal.val.data);
+    asm_emit_mov_imm_64(REG_RAX, (u64)&node->string_literal.val);
 }
 
 static void gen_function_call(ast_node_t *node) {
@@ -202,7 +203,10 @@ static void gen_function_call(ast_node_t *node) {
             asm_emit_mov_reg_reg(dst_reg, REG_RAX);
         }
 
-        gen_func_call_helper((u64)puts);
+        u64 func_addr = msl_get_func_addr(&node->func_call.callee->token.lexeme);
+        if (!func_addr)
+            ABORT("Unknown function.");
+        gen_func_call_helper(func_addr);
         break;
     case NODE_MEMBER_EXPR:
         gen_function_call_member_expr(node);

@@ -9,6 +9,7 @@ srcs="
     hash_table.c
     lexical_scope.c
     main.c
+    mortar_standard_library.c
     parser.c
     runner.c
     runner_asm.s

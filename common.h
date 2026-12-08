@@ -44,6 +44,7 @@ int IsDebuggerPresent(void);
     abort(); }
 #endif
 
+#define ARRAY_LEN(array) (sizeof(array)/sizeof((array)[0]))
 
 typedef uint8_t u8;
 typedef int8_t i8;
