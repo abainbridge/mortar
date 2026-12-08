@@ -1,0 +1,87 @@
+# Start symbols
+file_input: (NEWLINE | stmt)* ENDMARKER
+single_input: NEWLINE | simple_stmt | compound_stmt NEWLINE
+eval_input: testlist NEWLINE* ENDMARKER
+
+# Statements
+stmt: simple_stmt | compound_stmt
+simple_stmt: small_stmt (';' small_stmt)* [';'] NEWLINE
+small_stmt: expr_stmt | print_stmt | del_stmt | pass_stmt | flow_stmt | import_stmt | global_stmt | exec_stmt | assert_stmt
+
+# Simple statements
+expr_stmt: testlist ('=' testlist)*
+print_stmt: 'print' (test (',' test)* [','])*
+del_stmt: 'del' exprlist
+pass_stmt: 'pass'
+flow_stmt: break_stmt | continue_stmt | return_stmt | raise_stmt
+break_stmt: 'break'
+continue_stmt: 'continue'
+return_stmt: 'return' [testlist]
+raise_stmt: 'raise' [test [',' test [',' test]]]
+import_stmt: 'import' name (',' name)* | 'from' name 'import' (name (',' name)* | '*')
+global_stmt: 'global' NAME (',' NAME)*
+exec_stmt: 'exec' expr ['in' test [',' test]]
+assert_stmt: 'assert' test [',' test]
+
+# Compound statements
+compound_stmt: if_stmt | while_stmt | for_stmt | try_stmt | funcdef | classdef
+if_stmt: 'if' test ':' suite [('elif' test ':' suite)* ['else' ':' suite]]
+while_stmt: 'while' test ':' suite ['else' ':' suite]
+for_stmt: 'for' exprlist 'in' testlist ':' suite ['else' ':' suite]
+try_stmt: ('try' ':' suite (except_clause ':' suite)+ ['else' ':' suite] ['finally' ':' suite] | 'try' ':' suite 'finally' ':' suite)
+except_clause: 'except' [test [',' test]]
+funcdef: 'def' NAME '(' [varargslist] ')' ':' suite
+classdef: 'class' NAME ['(' testlist ')'] ':' suite
+suite: NEWLINE INDENT stmt+ DEDENT
+
+# Expressions
+testlist: test (',' test)* [',']
+test: or_test ['if' or_test 'else' test]
+or_test: and_test ('or' and_test)*
+and_test: not_test ('and' not_test)*
+not_test: 'not' not_test | comparison
+comparison: expr (comp_op expr)*
+comp_op: '<' | '>' | '==' | '>=' | '<=' | '<>' | '!=' | 'in' | 'not' 'in' | 'is' | 'is' 'not'
+expr: xor_expr ('|' xor_expr)*
+xor_expr: and_expr ('^' and_expr)*
+and_expr: shift_expr ('&' shift_expr)*
+shift_expr: arith_expr (('<<' | '>>') arith_expr)*
+arith_expr: term (('+' | '-') term)*
+term: factor (('*' | '/' | '%') factor)*
+factor: ('+' | '-' | '~') factor | power
+power: atom ('**' factor)*
+atom: NAME | NUMBER | STRING+ | '(' [testlist] ')' | '[' [testlist] ']' | '{' [dictmaker] '}'
+dictmaker: test ':' test (',' test ':' test)* [',']
+exprlist: expr (',' expr)* [',']
+
+# Variables and arguments
+varargslist: (vfpdef ['=' test] (',' vfpdef ['=' test])* [',' '*' vfpdef] | '*' vfpdef)
+vfpdef: NAME
+name: NAME ('.' NAME)*
+
+# Lexical definitions
+NAME: (letter | '_') (letter | digit | '_')*
+letter: lowercase | uppercase
+lowercase: 'a' | 'b' | ... | 'z'
+uppercase: 'A' | 'B' | ... | 'Z'
+digit: '0' | '1' | ... | '9'
+NUMBER: integer | floatnumber
+integer: decimalinteger | octinteger | hexinteger
+decimalinteger: nonzerodigit digit* | '0'
+octinteger: '0' octdigit+
+hexinteger: '0x' hexdigit+
+floatnumber: pointfloat | exponentfloat
+pointfloat: [intpart] fraction | intpart '.'
+exponentfloat: (intpart | pointfloat) exponent
+intpart: digit+
+fraction: '.' digit+
+exponent: ('e' | 'E') ['+' | '-'] digit+
+STRING: stringliteralpiece+
+stringliteralpiece: [stringprefix] (shortstring | longstring)
+stringprefix: 'r' | 'R'
+shortstring: '\'' shortstringitem1* '\'' | '"' shortstringitem2* '"'
+longstring: '\'\'\'' longstringitem* '\'\'\'' | '"""' longstringitem* '"""'
+shortstringitem1: <any char except '\'' or newline> | escapeseq
+shortstringitem2: <any char except '"' or newline> | escapeseq
+longstringitem: <any char except '\'> | escapeseq
+escapeseq: '\' <any ASCII char>

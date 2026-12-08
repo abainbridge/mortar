@@ -1,0 +1,99 @@
+1972
+void c(short n) {}
+int c(short n) { return 1; }
+
+1995
+void java(short value) {}
+int java(short value) { return 1 }
+
+2000
+void csharp(short value) {}
+uint csharp(short value) { return 1 }
+
+2001
+void d(ushort n) {}
+int d(ushort n) { return 1; }
+
+2001
+def scala(value: Short): Unit = {}
+def scala(value: Short): Int = { return 1 }
+
+2005 F#
+let fsharp (x: int16) : unit = ()
+let fsharp (x: int16) : int32 = 1
+
+2009
+func go(n uint16) {}
+func go(n uint16) uint32 { return 1 }
+
+2011
+fun kotlin(value: Short) {}
+fun kotlin(value: Short): Int { return 1 }
+
+2012
+fn rust(n: u16) -> () {}
+fn rust(n: u16) -> i32 { return 1; }
+
+2012
+function typescript(n: number): void {}
+function typescript(n: number): number { return 1 }
+
+2014
+func swift(n: UInt16) {}
+func swift(n: UInt16) -> Uint32 { return 1 }
+
+2015
+def python_with_type_hints(value: int) -> None: pass 
+def python_with_type_hints(value: int) -> int: return 1
+
+2016
+fn zig(n: u16) void {}
+fn zig(n: u16) i32 { return 1; }
+
+2016
+odin :: proc(n: u16) {}
+odin :: proc(n: u16) -> i32 { return 1; }
+
+Future
+jai :: (x: s16) -> s32 { return 1; }
+
+
+
+1972 C
+int foo(short n) { return 1; }
+
+1995 Java
+int foo(short value) { return 1 }
+
+2000 C#
+uint foo(short value) { return 1 }
+
+2001 D
+int foo(ushort n) { return 1; }
+
+2001 Scala
+def foo(value: Short): Int = { return 1 }
+
+2009 Go
+func foo(n uint16) uint32 { return 1 }
+
+2011 Kotlin
+fun foo(value: Short): Int { return 1 }
+
+2012 Rust
+fn foo(n: u16) -> i32 { return 1; }
+
+2012 TypeScript
+function foo(n: number): number { return 1 }
+
+2014 Swift
+func foo(n: UInt16) -> Uint32 { return 1 }
+
+2015 Python with type hints
+def foo(value: int) -> int: return 1
+
+2016 Zig
+fn foo(n: u16) i32 { return 1; }
+
+2016 Odin
+foo :: proc(n: u16) -> i32 { return 1; }

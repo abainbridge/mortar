@@ -1,0 +1,38 @@
+PYTHON
+
+f = open("file.txt").readlines()
+
+for line in f:
+    tokens = line.strip().split()
+    if len(tokens) == 0:
+        continue
+
+    name = tokens[0]
+    if not name.startswith("CMD_UART_") or name.endswith("_RESP"):
+        continue
+
+    name = name[9:]
+
+    val = tokens[2]
+    if val[-1] == ',':
+        val = val[:-1]
+
+    print(f"        case {val}: return \"{name}\";")
+
+
+C
+
+file *f = open("file.txt", "r");
+
+while (u8 *line = file_read_line(f)) {
+    u8 *token = skip_space(line);
+    if (startswith(token, "CMD_UART_") or startswith("_RESP"))
+        continue;
+
+    u8 *name = token + 8;
+
+    u8 *val = strtok(strtok(token));
+    unsigned val_len = strlen(val);
+    if (val[val_len - 2] == ',')
+        val = val
+}

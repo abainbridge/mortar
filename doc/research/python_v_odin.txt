@@ -1,0 +1,79 @@
+PYTHON
+
+f = open("file.txt").readlines()
+
+for line in f:
+    tokens = line.strip().split()
+    if len(tokens) == 0:
+        continue
+
+    name = tokens[0]
+    if not name.startswith("CMD_UART_") or name.endswith("_RESP"):
+        continue
+
+    name = name[9:]
+
+    val = tokens[2]
+    if val[-1] == ',':
+        val = val[:-1]
+
+    print(f"        case {val}: return \"{name}\";")
+
+
+
+ODIN
+
+import "core:os"
+import "core:strings"
+import "core:slice"
+
+main :: proc() {
+    // Read all lines from file
+    data, ok := os.read_entire_file("file.txt")
+    if !ok {
+        // Handle error
+        return
+    }
+    defer delete(data)
+
+    // Split into lines
+    lines := strings.split(string(data), "\n")
+    defer delete(lines)
+
+    for line in lines {
+        // Trim whitespace and split into tokens
+        trimmed := strings.trim_space(line)
+        tokens := strings.split(trimmed, " ")
+        defer delete(tokens)
+
+        if len(tokens) == 0 {
+            continue
+        }
+
+        name := tokens[0]
+        if !strings.has_prefix(name, "CMD_UART_") || strings.has_suffix(name, "_RESP") {
+            continue
+        }
+
+        // Remove "CMD_UART_" prefix
+        name = name[9:]
+
+        val := tokens[2]
+        // Remove trailing comma if present
+        if strings.has_suffix(val, ",") {
+            val = val[:len(val)-1]
+        }
+
+        fmt.printf("        case %s: return \"%s\";\n", val, name)
+    }
+}
+
+
+Things that make it more verbose than Python:
+1. Having to say "package main" and "main :: proc() {"
+2. Having to import stuff that is imported by default in Python
+3. Braces
+4. "//" instead of "#" for comments
+5. Having to handle the error from read_entire_file. Not handling it in Python means the error exits with a backtrace. It would be perfectly easy to make Odin do that, but I can see that this is the kind of decision that makes a language a scripting language.
+6. defer. I reckon the alloca trick might allow those to go.
+7. Having to say "strings.trim_space(line)" instead of "line.strip()". The Odin author lists this as an ideological decision he made.

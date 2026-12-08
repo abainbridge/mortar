@@ -1,0 +1,137 @@
+int foo(int a, int b) { return a+b; }
+
+int main() {
+    foo(1, 2);
+}
+
+
+foo:
+ ; Create stack frame of 16 bytes
+ push   rbp
+ mov    rbp,rsp
+ sub    rsp,0x10
+
+ ; Move 2 8-byte params onto the stack
+ mov    QWORD PTR [rbp-0x8],rdi
+ mov    QWORD PTR [rbp-0x10],rsi
+
+ ; Move params from stack to scratch registers, but now as 4-byte objects.
+ mov    eax,DWORD PTR [rbp-0x8]
+ mov    ecx,DWORD PTR [rbp-0x10]
+
+ ; Do the add. Result goes in eax, which is the right place for the return code according to the calling convention.
+ add    eax,ecx
+
+ ; Remove the stack frame
+ leave
+
+ ; Jump back to the caller
+ ret
+
+main:
+ ; Create stack frame of size 0
+ push   rbp
+ mov    rbp,rsp
+ sub    rsp,0x0
+
+ ; Put the second param in rsi
+ mov    eax,0x2
+ mov    rsi,rax
+
+ ; Put the first param in rdi
+ mov    eax,0x1
+ mov    rdi,rax
+
+ call   4003c0 <foo@plt>
+
+ leave
+ ret
+
+---------------------------
+
+
+int main() {
+    char foo[10];
+    strcpy(foo, "hello");
+}
+
+main:
+ push   rbp
+ mov    rbp,rsp
+ sub    rsp,0x10
+
+ ; Put pointer to "hello" in rsi
+ lea    rax,[rip+0x2000c5]        # 6003bc <L.0>
+ mov    rsi,rax
+
+ ; Put pointer to foo in rdi
+ lea    rax,[rbp-0xa]
+ mov    rdi,rax
+
+ call   4003a8 <strcpy@plt>
+
+ leave
+ ret
+
+
+--------------
+
+typedef int (*send_command)(char *obj_name, char *func_name);
+
+send_command g_send_command;
+
+int main() {
+    char foo[10];
+    g_send_command(foo, "hello");
+}
+
+main:
+ push   rbp
+ mov    rbp,rsp
+ sub    rsp,0x10
+ lea    rax,[rip+0x2000ad]        # 6003b4 <L.0>
+ mov    rsi,rax
+ lea    rax,[rbp-0xa]
+ mov    rdi,rax
+ mov    r11,QWORD PTR [rip+0x200190]        # 6004a8 <g_send_command-0x10>
+ mov    r11,QWORD PTR [r11]
+ call   r11
+ leave
+ ret
+
+
+-----------------
+
+int main(int argc, char *argv) {
+    return 1 + argc * 3;
+}
+
+AST:
+        +
+       / \
+      1   *
+         / \
+      argc  3
+
+main:
+ push   rbp
+ mov    rbp,rsp
+ sub    rsp,0x10
+
+ ; Put params on the stack
+ mov    QWORD PTR [rbp-0x8],rdi
+ mov    QWORD PTR [rbp-0x10],rsi
+
+ ; Put argc in the accumulator
+ mov    eax,DWORD PTR [rbp-0x8]
+
+ ; Put 3 in the scratch reg
+ mov    ecx,0x3
+
+ ; Multiply, result goes in eax
+ imul   eax,ecx
+
+ add    eax,0x1
+
+ leave
+ ret

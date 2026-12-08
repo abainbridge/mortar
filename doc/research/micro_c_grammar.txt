@@ -1,0 +1,55 @@
+Program        ::= { Declaration }
+
+Declaration    ::= VarDecl | FunDecl
+
+VarDecl        ::= Type Identifier [ "=" Expression ] ";"
+
+FunDecl        ::= Type Identifier "(" [ ParamList ] ")" CompoundStmt
+
+ParamList      ::= Param { "," Param }
+Param          ::= Type Identifier
+
+Type           ::= "int" | "char" | "void"
+
+CompoundStmt   ::= "{" { VarDecl | Statement } "}"
+
+Statement      ::= ExpressionStmt
+                 | CompoundStmt
+                 | IfStmt
+                 | WhileStmt
+                 | ReturnStmt
+                 | ";"
+
+ExpressionStmt ::= [ Expression ] ";"
+
+IfStmt         ::= "if" "(" Expression ")" Statement [ "else" Statement ]
+WhileStmt      ::= "while" "(" Expression ")" Statement
+ReturnStmt     ::= "return" [ Expression ] ";"
+
+Expression     ::= Assignment
+Assignment     ::= LogicalOr [ "=" Assignment ]
+
+LogicalOr      ::= LogicalAnd { "||" LogicalAnd }
+LogicalAnd     ::= Equality { "&&" Equality }
+Equality       ::= Relational { ("==" | "!=") Relational }
+Relational     ::= Additive { ("<" | "<=" | ">" | ">=") Additive }
+Additive       ::= Multiplicative { ("+" | "-") Multiplicative }
+Multiplicative ::= Unary { ("*" | "/" | "%") Unary }
+Unary          ::= [ ("+" | "-" | "!") ] Primary
+Primary        ::= Identifier
+                 | IntegerLiteral
+                 | CharLiteral
+                 | "(" Expression ")"
+                 | FunctionCall
+                 | Identifier "." FunctionCall
+
+FunctionCall   ::= Identifier "(" [ ArgList ] ")"
+ArgList        ::= Expression { "," Expression }
+
+Identifier     ::= Letter { Letter | Digit | "_" }
+IntegerLiteral ::= Digit { Digit }
+CharLiteral    ::= "'" PrintableChar "'"
+
+Letter         ::= "A" | … | "Z" | "a" | … | "z"
+Digit          ::= "0" | … | "9"
+PrintableChar  ::= any printable character except "'"
