@@ -68,7 +68,7 @@ static void emit_bytes(void *bytes, unsigned num_bytes) {
 }
 
 void asm_emit_func_entry(void) {
-    u8 c[] = {
+    u8 c[11] = {
         0x55, // push rbp
 
         0x48, // move rbp,rsp
@@ -393,6 +393,19 @@ void asm_emit_jmp_rax(void) {
 void asm_emit_arithmetic(asm_reg_t dst_reg, asm_reg_t src_reg, TokenType operation) {
     ASSERT((unsigned)dst_reg <= REG_R11);
     ASSERT((unsigned)src_reg <= REG_R11);
+
+    if (operation == TOKEN_MULTIPLY) {
+        // IMUL r64, r/m64 encodes the destination in the ModR/M reg field.
+        u8 c[4] = { 0x48, 0x0f, 0xaf };
+        if (dst_reg >= REG_R8)
+            c[0] |= 0x04;
+        if (src_reg >= REG_R8)
+            c[0] |= 0x01;
+        c[3] = 0xc0 | ((dst_reg & 7) << 3) | (src_reg & 7);
+        emit_bytes(c, sizeof(c));
+        return;
+    }
+
     u8 c[3] = { 0x48 };
     if (src_reg >= REG_R8)
         c[0] |= 0x04; // REX.R extends the ModR/M reg field.

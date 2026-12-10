@@ -78,32 +78,43 @@ static void gen_function_call_member_expr(ast_node_t *fc) {
 
     if (strview_cmp_cstr(&me->member_expr.member_name, "append")) {
         ASSERT(fc->func_call.parameters.num_items == 1);
-        if (element_type->element_type)
-            ABORT("Append currently requires a scalar element type.");
-
         // Call darray_append(darray_struct, fc->parameters[0], element_type->num_bytes)
         // darray_struct goes in param reg 0
         // result of parameter eval needs to be copied to the stack, then we
         //   pass its address in param reg 1
         // size of item we're appending goes in param reg 2
 
-        // Put the address of the darray in param reg 0.
+        // Put the address of the darray we're appending to in param reg 0.
         unsigned darray_offset = sframe_get_variable_offset(&target_name);
         asm_emit_lea(g_assembler.param_regs[0], REG_RBP, -(darray_offset + target_type->num_bytes));
 
         // Eval the param expression
         gen_node(fc->func_call.parameters.data[0]);
 
-        // Put the param on the stack and get its address in param reg 1
-        gen_push_reg(REG_RAX);
-        asm_emit_mov_reg_reg(g_assembler.param_regs[1], REG_RSP);
+        if (!element_type->element_type) {
+            // Put the param on the stack and get its address in param reg 1
+            gen_push_reg(REG_RAX);
+            asm_emit_mov_reg_reg(g_assembler.param_regs[1], REG_RSP);
 
-        // Put size of item in param reg 2.
-        asm_emit_mov_imm_64(g_assembler.param_regs[2], element_type->num_bytes);
+            // Put size of item in param reg 2.
+            asm_emit_mov_imm_64(g_assembler.param_regs[2], element_type->num_bytes);
 
-        gen_func_call_helper((u64)darray_append);
+            gen_func_call_helper((u64)darray_append);
 
-        gen_pop_reg(REG_RAX);
+            gen_pop_reg(REG_RAX);
+        }
+        else {
+            // The thing we're appending is itself a darray, so eval'ing the
+            // param expression will have returned a pointer to it. This means
+            // we don't need to convert it into a pointer like we do for scalar
+            // params.
+            asm_emit_mov_reg_reg(g_assembler.param_regs[1], REG_RAX);
+
+            // Put size of item in param reg 2.
+            asm_emit_mov_imm_64(g_assembler.param_regs[2], element_type->num_bytes);
+
+            gen_func_call_helper((u64)darray_append);
+        }
     }
 }
 
@@ -265,8 +276,18 @@ static type_info_t const *gen_get_array_subscript_addr(ast_node_t *node) {
 
 static void gen_array_subscript_read(ast_node_t *node) {
     type_info_t const *element_type = gen_get_array_subscript_addr(node);
-
-    asm_emit_indexed_load(REG_RAX, REG_R10, REG_R11, element_type->num_bytes);
+    if (element_type->element_type) {
+        // The element we're reading is itself an array. We always handle the
+        // reading of an array object by returning a pointer to that array.
+        // The value of that pointer is R10 + R11 * element_type->num_bytes.
+        ASSERT(element_type->num_bytes == sizeof(darray_t));
+        asm_emit_mov_imm_64(REG_RAX, element_type->num_bytes);
+        asm_emit_arithmetic(REG_RAX, REG_R11, TOKEN_MULTIPLY);
+        asm_emit_arithmetic(REG_RAX, REG_R10, TOKEN_PLUS);
+    }
+    else {
+        asm_emit_indexed_load(REG_RAX, REG_R10, REG_R11, element_type->num_bytes);
+    }
 }
 
 static void gen_node(ast_node_t *node) {

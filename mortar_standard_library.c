@@ -20,7 +20,6 @@ u64 msl_get_func_addr(strview_t const *mortar_name) {
     if (!g_func_addrs.count)
         init_func_addrs();
 
-    printf("looking for " SV_FMT "\n", SV_ARG(*mortar_name));
     return (u64)hashtab_get(&g_func_addrs, mortar_name);
 }
 

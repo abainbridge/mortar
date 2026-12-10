@@ -56,6 +56,8 @@ static void run_test(char const *source_code, fail_type_t expected_failure,
     parser_print_ast_node(ast, 0);
 
     code_gen(ast);
+
+    printf("\n### Output\n");
     double start = get_time();
     int return_val = runner_run(g_assembler.entry_point, g_assembler.binary_size);
     double duration = get_time() - start;
@@ -66,10 +68,8 @@ static void run_test(char const *source_code, fail_type_t expected_failure,
         goto end;
     }
 
-    printf("\n### Output\n");
-
     printf("\n### Return value and duration\n");
-    printf("    %d %.3fms\n", return_val, duration * 1e3);
+    printf("%d %.3fms\n", return_val, duration * 1e3);
 
     printf("\n");
 
@@ -152,6 +152,7 @@ int main() {
 
     // Strings
     run_test("{ print(\"Hello\"); }", NONE, 5);
+    run_test("{ string[] a; a.append(\"foo\"); println(a[0]); }", NONE, 3);
 
     // Semantic analysis tests
     run_test("{ a = 1; }", PARSE, RV_ANY);
