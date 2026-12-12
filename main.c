@@ -92,10 +92,6 @@ end:
     puts("-----------------------------\n");
 }
 
-static void run_test_2(char const *source_code, fail_type_t expected_failure) {
-}
-
-
 int main() {
     // Simple blocks
     run_test("{", PARSE, RV_ANY);
@@ -125,11 +121,11 @@ int main() {
     run_test("{ u8 a; }", NONE, RV_ANY);
     run_test("{ u2 a; }", PARSE, RV_ANY);
     run_test("{ u8 ; }", PARSE, RV_ANY);
+    run_test("{ u8 a = 2 + 3; }", NONE, 5);
     run_test("{ string[] lines; }", NONE, RV_ANY);
     run_test("{ u8[][] lines; }", PARSE, RV_ANY);
 
     // Assignment
-    run_test("{ u8 a; a = 2; }", NONE, 2);
     run_test("{ u8 a; a == a = 1; }", PARSE, RV_ANY);
     run_test("{ u8 a; 1 = a; }", PARSE, RV_ANY);
     run_test("{ u8 a; a = a = 2; }", PARSE, RV_ANY);
@@ -138,7 +134,7 @@ int main() {
     // While statement
     run_test("{ while () {} }", PARSE, RV_ANY);
     run_test("{ while 1 {} }", PARSE, RV_ANY);
-    run_test("{ u8 a; a = 0; while (a) ; }", NONE, RV_ANY);
+    run_test("{ u8 a = 0; while (a) ; }", NONE, RV_ANY);
     run_test("{ while (0) ; }", NONE, RV_ANY);
 
     // Arrays
@@ -160,7 +156,7 @@ int main() {
     // System tests
     run_test(
          "{\n"
-         "   u64 a; a = 1; u64 b; b = 1; u64 c;\n"
+         "   u64 a = 1; u64 b = 1; u64 c;\n"
          "   while (a != 1134903170) {\n"
          "       println(\"hello\");\n"
          "       c = a + b;\n"

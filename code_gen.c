@@ -124,6 +124,8 @@ static void gen_function_call_member_expr(ast_node_t *fc) {
 // *********************************************
 
 static void gen_assignment(ast_node_t *node) {
+    ASSERT(node->type == NODE_ASSIGNMENT);
+
     // Evaluate RHS into rax.
     ast_node_t *right = node->assignment.right;
     gen_node(right);
@@ -230,7 +232,12 @@ static void gen_function_call(ast_node_t *node) {
 static void gen_variable_declaration(ast_node_t *node) {
     unsigned num_bytes = node->var_decl.type_info.num_bytes;
     unsigned offset = sframe_add_variable(&node->var_decl.identifier_name, num_bytes);
-    asm_emit_zero_stack_range(offset, num_bytes);
+    if (node->var_decl.assignment) {
+        gen_node(node->var_decl.assignment);
+    }
+    else {
+        asm_emit_zero_stack_range(offset, num_bytes);
+    }
 }
 
 static void gen_while_loop(ast_node_t *node) {

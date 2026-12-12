@@ -3,7 +3,7 @@ base_type       = "u8" | "u64" ;
 var_type        = base_type [ "[" "]" ] ;
 
 (* Declarations *)
-variable_decl   = var_type ident ";" ;
+variable_decl   = var_type ident [ "=" expression ] ";" ;
 
 (* Statements & Blocks *)
 block           = "{" { statement } "}" ;

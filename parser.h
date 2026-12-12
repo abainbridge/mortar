@@ -71,7 +71,8 @@ typedef struct _ast_node_t {
 
         struct {
             type_info_t type_info;
-            strview_t identifier_name;
+            strview_t identifier_name; // TODO: Consider removing this and use token.lexeme instead.
+            struct _ast_node_t *assignment; // NULL if no assignment
         } var_decl;
 
         struct {

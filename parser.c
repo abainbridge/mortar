@@ -358,13 +358,20 @@ static ast_node_t *parse_variable_declaration(type_info_t const *obj_type) {
     if (!tokenizer_next_token())
         goto error;
 
-    if (current_token.type != TOKEN_SEMICOLON) {
-        report_error("Expected semicolon after variable declaration. Got ", &current_token);
-        goto error;
+    if (current_token.type == TOKEN_ASSIGN) {
+        ast_node_t *left = create_ast_node(NODE_IDENTIFIER, &prev_token);
+        left->identifier.name = prev_token.lexeme;
+        node->var_decl.assignment = parse_assignment(left);
     }
+    else {
+        if (current_token.type != TOKEN_SEMICOLON) {
+            report_error("Expected semicolon after variable declaration. Got ", &current_token);
+            goto error;
+        }
 
-    if (!tokenizer_next_token())
-        goto error;
+        if (!tokenizer_next_token())
+            goto error;
+    }
 
     return node;
 
