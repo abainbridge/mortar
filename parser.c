@@ -136,7 +136,6 @@ static ast_node_t *parse_primary(void) {
     }
     else if (current_token.type == TOKEN_IDENTIFIER) {
         rv = create_ast_node(NODE_IDENTIFIER, &current_token);
-        rv->identifier.name = current_token.lexeme;
         tokenizer_next_token();
     }
     else if (current_token.type == TOKEN_NUMBER) {
@@ -149,7 +148,6 @@ static ast_node_t *parse_primary(void) {
     }
     else if (current_token.type == TOKEN_STRING) {
         rv = create_ast_node(NODE_STRING_LITERAL, &current_token);
-        rv->string_literal.val = current_token.lexeme;
         if (!tokenizer_next_token()) goto error;
     }
     else {
@@ -194,7 +192,6 @@ static ast_node_t *parse_postfix(void) {
             }
             tmp = create_ast_node(NODE_MEMBER_EXPR, &current_token);
             tmp->member_expr.target = expr;
-            tmp->member_expr.member_name = current_token.lexeme;
         }
         else {
             break;
@@ -286,11 +283,11 @@ error:
 
 static ast_node_t *parse_assignment(ast_node_t *left) {
     if (left->type == NODE_IDENTIFIER) {
-        if (!lscope_get_variable(&left->identifier.name))
+        if (!lscope_get_variable(&left->token.lexeme))
             return report_error("Unknown identifier ", &left->token);
     }
     else if (left->type == NODE_ARRAY_SUBSCRIPT) {
-        if (!lscope_get_variable(&left->array_subscript.target->identifier.name))
+        if (!lscope_get_variable(&left->array_subscript.target->token.lexeme))
             return report_error("Unknown array ", &left->token);
     }
     else
@@ -350,7 +347,6 @@ static ast_node_t *parse_variable_declaration(type_info_t const *obj_type) {
 
     node = create_ast_node(NODE_VARIABLE_DECLARATION, &current_token);
     node->var_decl.type_info = declaration_type;
-    node->var_decl.identifier_name = current_token.lexeme;
 
     // Store the variable and type
     lscope_add_variable(&current_token.lexeme, &node->var_decl.type_info);
@@ -360,7 +356,6 @@ static ast_node_t *parse_variable_declaration(type_info_t const *obj_type) {
 
     if (current_token.type == TOKEN_ASSIGN) {
         ast_node_t *left = create_ast_node(NODE_IDENTIFIER, &prev_token);
-        left->identifier.name = prev_token.lexeme;
         node->var_decl.assignment = parse_assignment(left);
     }
     else {
@@ -556,7 +551,7 @@ void parser_print_ast_node(ast_node_t *node, int indent_level) {
         printf("NUMBER: %d\n", node->number.int_value);
         break;
     case NODE_IDENTIFIER:
-        printf("IDENTIFIER: %.*s\n", (int)node->identifier.name.len, node->identifier.name.data);
+        printf("IDENTIFIER: %.*s\n", (int)node->token.lexeme.len, node->token.lexeme.data);
         break;
     case NODE_ASSIGNMENT:
         printf("ASSIGNMENT:\n");
@@ -604,7 +599,7 @@ void parser_print_ast_node(ast_node_t *node, int indent_level) {
             break;
         }
     case NODE_STRING_LITERAL:
-        printf("STRING: " SV_FMT "\n", SV_ARG(node->string_literal.val));
+        printf("STRING: " SV_FMT "\n", SV_ARG(node->token.lexeme));
         break;
     case NODE_FUNCTION_CALL:
         printf("FUNCTION_CALL:\n");
@@ -619,12 +614,12 @@ void parser_print_ast_node(ast_node_t *node, int indent_level) {
     case NODE_VARIABLE_DECLARATION:
         if (node->var_decl.type_info.element_type) {
             printf("VARIABLE DECL: " SV_FMT ", array, item num_bytes=%u\n",
-                SV_ARG(node->var_decl.identifier_name),
+                SV_ARG(node->token.lexeme),
                 node->var_decl.type_info.element_type->num_bytes);
         }
         else {
             printf("VARIABLE DECL: " SV_FMT ", num_bytes=%u\n",
-                SV_ARG(node->var_decl.identifier_name),
+                SV_ARG(node->token.lexeme),
                 node->var_decl.type_info.num_bytes);
         }
         break;
@@ -644,7 +639,7 @@ void parser_print_ast_node(ast_node_t *node, int indent_level) {
         printf("MEMBER EXPR:\n");
         parser_print_ast_node(node->member_expr.target, indent_level + 2);
         print_ast_indent(indent_level + 2);
-        printf("TARGET: " SV_FMT "\n", SV_ARG(node->member_expr.member_name));
+        printf("TARGET: " SV_FMT "\n", SV_ARG(node->token.lexeme));
         break;
 
     default:

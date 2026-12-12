@@ -34,10 +34,6 @@ typedef struct _ast_node_t {
         } number;
 
         struct {
-            strview_t name;
-        } identifier;
-
-        struct {
             struct _ast_node_t *left;
             struct _ast_node_t *right;
         } assignment;
@@ -61,17 +57,12 @@ typedef struct _ast_node_t {
         } block;
 
         struct {
-            strview_t val;
-        } string_literal;
-
-        struct {
             struct _ast_node_t *callee;
             ast_darray_t parameters; // Array stores pointers to ast_node_ts
         } func_call;
 
         struct {
             type_info_t type_info;
-            strview_t identifier_name; // TODO: Consider removing this and use token.lexeme instead.
             struct _ast_node_t *assignment; // NULL if no assignment
         } var_decl;
 
@@ -87,12 +78,10 @@ typedef struct _ast_node_t {
 
         struct {
             struct _ast_node_t *target;
-            strview_t member_name;
         } member_expr;
     };
 
-    Token token; // The token that is most closely associated with this node.
-                 // Used for reporting source location in error messages.
+    Token token; // The token most closely associated with this node.
 } ast_node_t;
 
 
