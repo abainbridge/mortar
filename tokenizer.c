@@ -44,7 +44,7 @@ void tokenizer_init(char const *source_code) {
     input_code = source_code;
     c = source_code;
     current_token.type = TOKEN_EOF; // Or some initial invalid state
-    current_token.lexeme = strview_empty();
+    current_token.text = strview_empty();
     prev_token = current_token;
     line = 1;
     column = 1;
@@ -68,7 +68,7 @@ static bool get_string(void) {
     }
     int len = (int)(c - start_c);
     next_char();
-    current_token.lexeme = strview_create(start_c, len);
+    current_token.text = strview_create(start_c, len);
     current_token.type = TOKEN_STRING;
     return true;
 }
@@ -78,7 +78,7 @@ bool tokenizer_next_token(void) {
     prev_token = current_token;
     skip_whitespace();
 
-    current_token.lexeme = strview_empty();
+    current_token.text = strview_empty();
     current_token.line = line;
     current_token.column = column;
 
@@ -94,7 +94,7 @@ bool tokenizer_next_token(void) {
             next_char();
         }
         int length = (int)(c - start_c);
-        current_token.lexeme = strview_create(start_c, length);
+        current_token.text = strview_create(start_c, length);
         current_token.type = TOKEN_NUMBER;
         return true;
     }
@@ -106,9 +106,9 @@ bool tokenizer_next_token(void) {
             next_char();
         }
         int length = (int)(c - start_c);
-        current_token.lexeme = strview_create(start_c, length);
+        current_token.text = strview_create(start_c, length);
 
-        if (strview_cmp_cstr(&current_token.lexeme, "while"))
+        if (strview_cmp_cstr(&current_token.text, "while"))
             current_token.type = TOKEN_WHILE;
         else
             current_token.type = TOKEN_IDENTIFIER;
@@ -125,7 +125,7 @@ bool tokenizer_next_token(void) {
             case '<':
             case '>':
                 current_token.type = TOKEN_COMPARISON;
-                current_token.lexeme = strview_create(c, 2);
+                current_token.text = strview_create(c, 2);
                 next_char();
                 next_char();
                 return true;
@@ -163,7 +163,7 @@ bool tokenizer_next_token(void) {
         return false;
     }
 
-    current_token.lexeme = strview_create(c - 1, 1); // For single-char tokens
+    current_token.text = strview_create(c - 1, 1); // For single-char tokens
     return true;
 }
 
@@ -176,7 +176,7 @@ bool tokenizer_next_token(void) {
 //     char const *got = tokenizer_get_name_from_type(current_token.type);
 //     printf("Expected %s, but got %s ('%.*s') at line %d column %d\n",
 //         expected, got,
-//         (int)current_token.lexeme.len, current_token.lexeme.data,
+//         (int)current_token.text.len, current_token.text.data,
 //         line, column);
 //     return false;
 // }

@@ -71,12 +71,12 @@ static void gen_func_call_helper(u64 func_addr) {
 static void gen_function_call_member_expr(ast_node_t *fc) {
     ast_node_t *me = fc->member_expr.target;
     ASSERT(me->member_expr.target->type == NODE_IDENTIFIER);
-    strview_t target_name = me->member_expr.target->token.lexeme;
+    strview_t target_name = me->member_expr.target->token.text;
     type_info_t *target_type = lscope_get_variable(&target_name);
     type_info_t const *element_type = target_type->element_type;
     ASSERT(element_type);
 
-    if (strview_cmp_cstr(&me->token.lexeme, "append")) {
+    if (strview_cmp_cstr(&me->token.text, "append")) {
         ASSERT(fc->func_call.parameters.num_items == 1);
         // Call darray_append(darray_struct, fc->parameters[0], element_type->num_bytes)
         // darray_struct goes in param reg 0
@@ -133,10 +133,10 @@ static void gen_assignment(ast_node_t *node) {
     ast_node_t *left = node->assignment.left;
     if (left->type == NODE_IDENTIFIER) {
         // Get address of LHS.
-        unsigned offset = sframe_get_variable_offset(&left->token.lexeme);
+        unsigned offset = sframe_get_variable_offset(&left->token.text);
 
         // Get type of LHS.
-        type_info_t *type = lscope_get_variable(&left->token.lexeme);
+        type_info_t *type = lscope_get_variable(&left->token.text);
         ASSERT(type);
 
         // Copy RAX to that address on the stack.
@@ -175,9 +175,9 @@ static void gen_binary_op(ast_node_t *node) {
 
 // This function is only used to read from an identifier.
 static void gen_identifier(ast_node_t *node) {
-    type_info_t *type = lscope_get_variable(&node->token.lexeme);
+    type_info_t *type = lscope_get_variable(&node->token.text);
     ASSERT(type);
-    unsigned offset = sframe_get_variable_offset(&node->token.lexeme);
+    unsigned offset = sframe_get_variable_offset(&node->token.text);
     asm_emit_mov_stack_to_reg(REG_RAX, offset, type->num_bytes);
 }
 
@@ -187,7 +187,7 @@ static void gen_compare(ast_node_t *node) {
     gen_node(node->compare_op.right);
     gen_pop_reg(REG_R10);
     asm_emit_arithmetic(REG_R10, REG_RAX, TOKEN_MINUS);
-    asm_emit_set(node->token.lexeme);
+    asm_emit_set(node->token.text);
 }
 
 static void gen_block(ast_node_t *node) {
@@ -198,7 +198,7 @@ static void gen_block(ast_node_t *node) {
 
 static void gen_string_literal(ast_node_t *node) {
     // Put string_addr in rax
-    asm_emit_mov_imm_64(REG_RAX, (u64)&node->token.lexeme);
+    asm_emit_mov_imm_64(REG_RAX, (u64)&node->token.text);
 }
 
 static void gen_function_call(ast_node_t *node) {
@@ -216,7 +216,7 @@ static void gen_function_call(ast_node_t *node) {
             asm_emit_mov_reg_reg(dst_reg, REG_RAX);
         }
 
-        u64 func_addr = msl_get_func_addr(&node->func_call.callee->token.lexeme);
+        u64 func_addr = msl_get_func_addr(&node->func_call.callee->token.text);
         if (!func_addr)
             ABORT("Unknown function.");
         gen_func_call_helper(func_addr);
@@ -231,7 +231,7 @@ static void gen_function_call(ast_node_t *node) {
 
 static void gen_variable_declaration(ast_node_t *node) {
     unsigned num_bytes = node->var_decl.type_info.num_bytes;
-    unsigned offset = sframe_add_variable(&node->token.lexeme, num_bytes);
+    unsigned offset = sframe_add_variable(&node->token.text, num_bytes);
     if (node->var_decl.assignment) {
         gen_node(node->var_decl.assignment);
     }
@@ -262,9 +262,9 @@ static void gen_while_loop(ast_node_t *node) {
 static type_info_t const *gen_get_array_subscript_addr(ast_node_t *node) {
     ast_node_t *target = node->array_subscript.target;
     ASSERT(target->type == NODE_IDENTIFIER);
-    type_info_t *target_type = lscope_get_variable(&target->token.lexeme);
+    type_info_t *target_type = lscope_get_variable(&target->token.text);
     ASSERT(target_type->element_type);
-    unsigned array_end_offset = sframe_get_variable_offset(&target->token.lexeme) + target_type->num_bytes;
+    unsigned array_end_offset = sframe_get_variable_offset(&target->token.text) + target_type->num_bytes;
 
     gen_node(node->array_subscript.index_expr);
     asm_emit_mov_reg_reg(REG_R11, REG_RAX);

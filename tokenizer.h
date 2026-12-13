@@ -30,7 +30,7 @@ typedef enum {
 
 typedef struct {
     TokenType type;
-    strview_t lexeme;
+    strview_t text;
     int line;
     int column;
 } Token;

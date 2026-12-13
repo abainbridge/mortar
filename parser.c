@@ -54,11 +54,11 @@ static void *report_error(char const *msg, Token const *bad_token) {
 
     fwrite(msg, strlen(msg), 1, stdout);
         printf("'%.*s'. line=%d column=%d\n",
-            (int)bad_token->lexeme.len, bad_token->lexeme.data,
+            (int)bad_token->text.len, bad_token->text.data,
             bad_token->line, bad_token->column);
 
-    char const *start_of_line = bad_token->lexeme.data - bad_token->column + 1;
-    char const *end_of_line = strchr(bad_token->lexeme.data, '\n');
+    char const *start_of_line = bad_token->text.data - bad_token->column + 1;
+    char const *end_of_line = strchr(bad_token->text.data, '\n');
     if (!end_of_line)
         puts(start_of_line);
     else
@@ -140,7 +140,7 @@ static ast_node_t *parse_primary(void) {
     }
     else if (current_token.type == TOKEN_NUMBER) {
         rv = create_ast_node(NODE_NUMBER, &current_token);
-        if (!strview_to_int(&current_token.lexeme, &rv->number.int_value)) {
+        if (!strview_to_int(&current_token.text, &rv->number.int_value)) {
             report_error("Expected number. Got ", &current_token);
             goto error;
         }
@@ -283,11 +283,11 @@ error:
 
 static ast_node_t *parse_assignment(ast_node_t *left) {
     if (left->type == NODE_IDENTIFIER) {
-        if (!lscope_get_variable(&left->token.lexeme))
+        if (!lscope_get_variable(&left->token.text))
             return report_error("Unknown identifier ", &left->token);
     }
     else if (left->type == NODE_ARRAY_SUBSCRIPT) {
-        if (!lscope_get_variable(&left->array_subscript.target->token.lexeme))
+        if (!lscope_get_variable(&left->array_subscript.target->token.text))
             return report_error("Unknown array ", &left->token);
     }
     else
@@ -342,14 +342,14 @@ static ast_node_t *parse_variable_declaration(type_info_t const *obj_type) {
     if (current_token.type != TOKEN_IDENTIFIER)
         return report_error("Expected variable name. Got ", &current_token);
 
-    if (lscope_get_variable(&current_token.lexeme))
+    if (lscope_get_variable(&current_token.text))
         return report_error("Duplicate declaration of variable ", &current_token);
 
     node = create_ast_node(NODE_VARIABLE_DECLARATION, &current_token);
     node->var_decl.type_info = declaration_type;
 
     // Store the variable and type
-    lscope_add_variable(&current_token.lexeme, &node->var_decl.type_info);
+    lscope_add_variable(&current_token.text, &node->var_decl.type_info);
 
     if (!tokenizer_next_token())
         goto error;
@@ -424,7 +424,7 @@ static ast_node_t *parse_statement(void) {
     }
 
     if (current_token.type == TOKEN_IDENTIFIER) {
-        type_info_t *this_type = types_get_obj_type(&current_token.lexeme);
+        type_info_t *this_type = types_get_obj_type(&current_token.text);
         if (this_type) {
             return parse_variable_declaration(this_type);
         }
@@ -551,7 +551,7 @@ void parser_print_ast_node(ast_node_t *node, int indent_level) {
         printf("NUMBER: %d\n", node->number.int_value);
         break;
     case NODE_IDENTIFIER:
-        printf("IDENTIFIER: %.*s\n", (int)node->token.lexeme.len, node->token.lexeme.data);
+        printf("IDENTIFIER: %.*s\n", (int)node->token.text.len, node->token.text.data);
         break;
     case NODE_ASSIGNMENT:
         printf("ASSIGNMENT:\n");
@@ -579,7 +579,7 @@ void parser_print_ast_node(ast_node_t *node, int indent_level) {
         parser_print_ast_node(node->binary_op.right, indent_level + 2);
         break;
     case NODE_COMPARE:
-        printf("COMPARE: " SV_FMT "\n", SV_ARG(node->token.lexeme));
+        printf("COMPARE: " SV_FMT "\n", SV_ARG(node->token.text));
         print_ast_indent(indent_level + 1);
         printf("Left:\n");
         parser_print_ast_node(node->binary_op.left, indent_level + 2);
@@ -599,7 +599,7 @@ void parser_print_ast_node(ast_node_t *node, int indent_level) {
             break;
         }
     case NODE_STRING_LITERAL:
-        printf("STRING: " SV_FMT "\n", SV_ARG(node->token.lexeme));
+        printf("STRING: " SV_FMT "\n", SV_ARG(node->token.text));
         break;
     case NODE_FUNCTION_CALL:
         printf("FUNCTION_CALL:\n");
@@ -614,12 +614,12 @@ void parser_print_ast_node(ast_node_t *node, int indent_level) {
     case NODE_VARIABLE_DECLARATION:
         if (node->var_decl.type_info.element_type) {
             printf("VARIABLE DECL: " SV_FMT ", array, item num_bytes=%u\n",
-                SV_ARG(node->token.lexeme),
+                SV_ARG(node->token.text),
                 node->var_decl.type_info.element_type->num_bytes);
         }
         else {
             printf("VARIABLE DECL: " SV_FMT ", num_bytes=%u\n",
-                SV_ARG(node->token.lexeme),
+                SV_ARG(node->token.text),
                 node->var_decl.type_info.num_bytes);
         }
         break;
@@ -639,7 +639,7 @@ void parser_print_ast_node(ast_node_t *node, int indent_level) {
         printf("MEMBER EXPR:\n");
         parser_print_ast_node(node->member_expr.target, indent_level + 2);
         print_ast_indent(indent_level + 2);
-        printf("TARGET: " SV_FMT "\n", SV_ARG(node->token.lexeme));
+        printf("TARGET: " SV_FMT "\n", SV_ARG(node->token.text));
         break;
 
     default:

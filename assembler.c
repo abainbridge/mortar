@@ -313,7 +313,7 @@ void asm_emit_test_reg_is_zero(asm_reg_t reg) {
 
 void asm_emit_set(strview_t comparison) {
     static const struct {
-        const char *lexeme;
+        const char *text;
         u8 opcode;
     } conditions[] = {
         { "==", 0x94 }, // SETE
@@ -325,7 +325,7 @@ void asm_emit_set(strview_t comparison) {
     };
 
     for (unsigned i = 0; i < sizeof(conditions) / sizeof(conditions[0]); ++i) {
-        if (strview_cmp_cstr(&comparison, conditions[i].lexeme)) {
+        if (strview_cmp_cstr(&comparison, conditions[i].text)) {
             u8 c[] = {
                 0x0f, conditions[i].opcode, 0xc0, // SETcc AL
                 0x0f, 0xb6, 0xc0                  // MOVZX EAX, AL also clears the upper half of RAX
