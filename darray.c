@@ -4,14 +4,8 @@
 #include <string.h>
 
 
-void ast_darray_append(ast_darray_t *arr, ast_node_t *item) {
-    darray_append((darray_t *)arr, &item, sizeof(ast_node_t *));
 }
 
-void ast_darray_free(ast_darray_t* arr) {
-    free(arr->data);
-    arr->data = NULL;
-    arr->num_items = 0;
 }
 
 void darray_append(darray_t *arr, void *item, unsigned item_num_bytes) {
@@ -28,4 +22,23 @@ void darray_append(darray_t *arr, void *item, unsigned item_num_bytes) {
         item,
         item_num_bytes);
     arr->num_items++;
+}
+
+void darray_free(darray_t* arr) {
+    free(arr->data);
+    arr->data = NULL;
+    arr->num_items = 0;
+}
+
+
+// *************************
+// ast_node_t typed wrappers
+// *************************
+
+void ast_darray_append(ast_darray_t *arr, ast_node_t *item) {
+    darray_append((darray_t *)arr, &item, sizeof(ast_node_t *));
+}
+
+void ast_darray_free(ast_darray_t* arr) {
+    darray_free((darray_t *)arr);
 }
