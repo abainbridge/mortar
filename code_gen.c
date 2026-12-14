@@ -47,7 +47,7 @@ static void gen_pop_reg(asm_reg_t reg) {
 }
 
 static void gen_func_call_helper(u64 func_addr) {
-    unsigned stack_padding_needed = (8 - g_stack_num_bytes) & 15;
+    unsigned stack_padding_needed = -g_stack_num_bytes & 15;
 #ifdef _WIN32
     stack_padding_needed += 32;
 #endif
