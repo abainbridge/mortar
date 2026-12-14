@@ -622,6 +622,8 @@ void parser_print_ast_node(ast_node_t *node, int indent_level) {
                 SV_ARG(node->token.text),
                 node->var_decl.type_info.num_bytes);
         }
+        if (node->var_decl.assignment)
+            parser_print_ast_node(node->var_decl.assignment, indent_level + 2);
         break;
     case NODE_WHILE:
         printf("WHILE LOOP:\n");
