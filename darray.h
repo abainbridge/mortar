@@ -2,8 +2,12 @@
 //
 // Automatically grow as more data is added by doubling when full.
 //
-// Initialize as all zeroes for an empty array, or with darray_init() for
-// initial content.
+// Initialize as all zeroes for an empty array.
+//
+// It uses a trick to know when the array is full without storing a max_items
+// field - the data array is always sized to hold a maximum number of items
+// that is a power of 2. eg, if there are 6 items in the array, the array will
+// be sized to hold 8.
 
 #pragma once
 
@@ -17,6 +21,7 @@ typedef struct {
     unsigned num_items;
 } darray_t;
 
+void darray_set(darray_t *arr, void *items, unsigned num_items, unsigned item_num_bytes);
 void darray_append(darray_t *arr, void *item, unsigned item_num_bytes);
 void darray_free(darray_t *arr);
 

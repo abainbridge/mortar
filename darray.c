@@ -4,8 +4,16 @@
 #include <string.h>
 
 
+static unsigned round_up_pow2(unsigned x) {
+    if (x <= 1)
+        return 1;
+    return 1u << (32 - __builtin_clz(x - 1));
 }
 
+void darray_set(darray_t *arr, void *items, unsigned num_items, unsigned item_num_bytes) {
+    unsigned pow2 = round_up_pow2(num_items);
+    arr->data = realloc(arr->data, pow2 * item_num_bytes);
+    memcpy(arr->data, items, num_items * item_num_bytes);
 }
 
 void darray_append(darray_t *arr, void *item, unsigned item_num_bytes) {
