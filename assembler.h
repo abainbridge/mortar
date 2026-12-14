@@ -27,7 +27,7 @@ typedef struct {
     u32 out_of_bounds_thunk_offset; // Index into all_the_code
     u8 *entry_point;
     unsigned binary_size;
-    u8 param_regs[3]; // Specifies which register is used for Nth function parameter in the current ABI.
+    u8 param_regs[4]; // Specifies which register is used for Nth function parameter in the current ABI.
 } assembler_t;
 
 

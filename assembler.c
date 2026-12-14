@@ -54,10 +54,12 @@ void asm_init(void) {
     g_assembler.param_regs[0] = REG_RCX;
     g_assembler.param_regs[1] = REG_RDX;
     g_assembler.param_regs[2] = REG_R8;
+    g_assembler.param_regs[3] = REG_R9;
 #else
     g_assembler.param_regs[0] = REG_RDI;
     g_assembler.param_regs[1] = REG_RSI;
     g_assembler.param_regs[2] = REG_RDX;
+    g_assembler.param_regs[3] = REG_RCX;
 #endif
 }
 
