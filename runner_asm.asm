@@ -16,7 +16,9 @@ runner_enter_jit proc
     mov [rdx],  rsp       ; Save host RSP into g_unwind_state->host_rsp
     mov [rdx + 8], rbp    ; Save host RBP into g_unwind_state->host_rbp
 
+    sub rsp, 40           ; Align the stack and provide shadow space
     call rcx              ; Execute Mortar code
+    add rsp, 40
     ret
 runner_enter_jit endp
 
