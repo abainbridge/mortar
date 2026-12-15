@@ -80,7 +80,7 @@ static void run_test(char const *source_code, fail_type_t expected_failure,
     }
 
 end:
-    parser_free_ast(ast);
+    parser_free(ast);
 
     if (failure == expected_failure)
         printf("Passed\n\n");

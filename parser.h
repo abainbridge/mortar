@@ -85,6 +85,6 @@ typedef struct _ast_node_t {
 } ast_node_t;
 
 
-void parser_free_ast(ast_node_t *node);
 ast_node_t *parser_parse(char const *source_code);
+void parser_free(ast_node_t *ast);
 void parser_print_ast_node(ast_node_t *node, int indent_level);

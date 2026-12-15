@@ -12,6 +12,7 @@ typedef struct _strview_t strview_t;
 typedef struct _type_info_t type_info_t;
 
 void lscope_init(void);
+void lscope_free(void);
 
 // The AST owns the data passed in. This module only stores the pointers.
 void lscope_add_variable(strview_t *identifier, type_info_t *type);

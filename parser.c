@@ -17,6 +17,7 @@
 static ast_node_t *parse_statement(void);
 static ast_node_t *parse_expression(void);
 static ast_node_t *parse_block(void);
+static void free_ast(ast_node_t *);
 
 
 // ### Error handling ###
@@ -117,7 +118,7 @@ static ast_node_t *parse_func_call(ast_node_t *callee) {
     return rv;
 
 error:
-    parser_free_ast(rv);
+    free_ast(rv);
     return NULL;
 }
 
@@ -157,7 +158,7 @@ static ast_node_t *parse_primary(void) {
     return rv;
 
 error:
-    parser_free_ast(rv);
+    free_ast(rv);
     return NULL;
 }
 
@@ -205,8 +206,8 @@ static ast_node_t *parse_postfix(void) {
     return expr;
 
 error:
-    parser_free_ast(expr);
-    parser_free_ast(tmp);
+    free_ast(expr);
+    free_ast(tmp);
     return NULL;
 }
 
@@ -223,18 +224,17 @@ static ast_node_t *parse_unary_expression(void) {
     return parse_postfix();
 
 error:
-    parser_free_ast(rv);
+    free_ast(rv);
     return NULL;
 }
 
 static ast_node_t *parse_add_expression(void) {
     ast_node_t *right = NULL;
     ast_node_t *left = parse_unary_expression();
+    ast_node_t *equals = NULL;
     if (!left) goto error;
 
     if (current_token.type == TOKEN_PLUS || current_token.type == TOKEN_MINUS) {
-        ast_node_t *equals; // VS2013 insists I have to put this up here.
-
         equals = create_ast_node(NODE_BINARY_OP, &current_token);
         equals->binary_op.left = left;
 
@@ -249,8 +249,12 @@ static ast_node_t *parse_add_expression(void) {
     return left;
 
 error:
-    parser_free_ast(left);
-    parser_free_ast(right);
+    free_ast(left);
+    free_ast(right);
+    if (equals) {
+        equals->binary_op.left = equals->binary_op.right = NULL;
+        free_ast(equals);
+    }
     return NULL;
 }
 
@@ -276,19 +280,24 @@ static ast_node_t *parse_compare_expression(void) {
     return left;
 
 error:
-    parser_free_ast(left);
-    parser_free_ast(right);
+    free_ast(left);
+    free_ast(right);
     return NULL;
 }
 
 static ast_node_t *parse_assignment(ast_node_t *left) {
+    ast_node_t *right = NULL;
     if (left->type == NODE_IDENTIFIER) {
-        if (!lscope_get_variable(&left->token.text))
-            return report_error("Unknown identifier ", &left->token);
+        if (!lscope_get_variable(&left->token.text)) {
+            report_error("Unknown identifier ", &left->token);
+            goto error;
+        }
     }
     else if (left->type == NODE_ARRAY_SUBSCRIPT) {
-        if (!lscope_get_variable(&left->array_subscript.target->token.text))
-            return report_error("Unknown array ", &left->token);
+        if (!lscope_get_variable(&left->array_subscript.target->token.text)) {
+            report_error("Unknown array ", &left->token);
+            goto error;
+        }
     }
     else
         return report_error("LHS of assignment must be a variable or array subscript.", &left->token);
@@ -296,7 +305,7 @@ static ast_node_t *parse_assignment(ast_node_t *left) {
     ASSERT(current_token.type == TOKEN_ASSIGN);
     Token assign_token = current_token;
 
-    ast_node_t *assignment = NULL, *right = NULL;
+    ast_node_t *assignment = NULL;
     if (!tokenizer_next_token()) goto error;
 
     right = parse_expression();
@@ -314,8 +323,8 @@ static ast_node_t *parse_assignment(ast_node_t *left) {
     return assignment;
 
 error:
-    parser_free_ast(left);
-    parser_free_ast(right);
+    free_ast(left);
+    free_ast(right);
     return NULL;
 }
 
@@ -371,7 +380,7 @@ static ast_node_t *parse_variable_declaration(type_info_t const *obj_type) {
     return node;
 
 error:
-    parser_free_ast(node);
+    free_ast(node);
     return NULL;
 }
 
@@ -401,7 +410,7 @@ static ast_node_t *parse_while_statement(void) {
     return node;
 
 error:
-    parser_free_ast(node);
+    free_ast(node);
     return NULL;
 }
 
@@ -441,7 +450,7 @@ static ast_node_t *parse_statement(void) {
     }
 
     report_error("Expected ; after expression. Got ", &current_token);
-    parser_free_ast(expr);
+    free_ast(expr);
     return NULL;
 }
 
@@ -466,8 +475,67 @@ static ast_node_t *parse_block(void) {
     return block;
 
 error:
-    parser_free_ast(block);
+    free_ast(block);
     return NULL;
+}
+
+static void free_ast(ast_node_t *node) {
+    if (!node) return;
+
+    switch (node->type) {
+    case NODE_NUMBER:
+    case NODE_IDENTIFIER:
+    case NODE_STRING_LITERAL:
+    case NODE_EMPTY:
+        // No dynamic memory
+        break;
+    case NODE_ASSIGNMENT:
+        free_ast(node->assignment.left);
+        free_ast(node->assignment.right);
+        break;
+    case NODE_BINARY_OP:
+        free_ast(node->binary_op.left);
+        free_ast(node->binary_op.right);
+        break;
+    case NODE_COMPARE:
+        free_ast(node->compare_op.left);
+        free_ast(node->compare_op.right);
+        break;
+    case NODE_UNARY_OP:
+        free_ast(node->unary_op.operand);
+        break;
+    case NODE_BLOCK: {
+            for (unsigned i = 0; i < node->block.statements.num_items; i++)
+                free_ast(node->block.statements.data[i]);
+            ast_darray_free(&node->block.statements);
+            break;
+        }
+    case NODE_FUNCTION_CALL:
+        free_ast(node->func_call.callee);
+        for (unsigned i = 0; i < node->func_call.parameters.num_items; i++)
+            free_ast(node->func_call.parameters.data[i]);
+        ast_darray_free(&node->func_call.parameters);
+        break;
+    case NODE_VARIABLE_DECLARATION:
+        free_ast(node->var_decl.assignment);
+        break;
+    case NODE_WHILE:
+        free_ast(node->while_loop.block);
+        free_ast(node->while_loop.condition_expr);
+        break;
+    case NODE_ARRAY_SUBSCRIPT:
+        free_ast(node->array_subscript.index_expr);
+        free_ast(node->array_subscript.target);
+        break;
+    case NODE_MEMBER_EXPR:
+        free_ast(node->member_expr.target);
+        break;
+    default:
+        printf("Don't know how to free node type %d\n", node->type);
+        ASSERT(0);
+    }
+
+    free(node);
 }
 
 
@@ -482,56 +550,10 @@ ast_node_t *parser_parse(char const *source_code) {
     return parse_block();
 }
 
-void parser_free_ast(ast_node_t *node) {
-    if (!node) return;
-
-    switch (node->type) {
-    case NODE_NUMBER:
-    case NODE_IDENTIFIER:
-    case NODE_STRING_LITERAL:
-    case NODE_VARIABLE_DECLARATION:
-    case NODE_EMPTY:
-        // No dynamic memory
-        break;
-    case NODE_ASSIGNMENT:
-        parser_free_ast(node->assignment.left);
-        parser_free_ast(node->assignment.right);
-        break;
-    case NODE_BINARY_OP:
-        parser_free_ast(node->binary_op.left);
-        parser_free_ast(node->binary_op.right);
-        break;
-    case NODE_COMPARE:
-        parser_free_ast(node->compare_op.left);
-        parser_free_ast(node->compare_op.right);
-        break;
-    case NODE_UNARY_OP:
-        parser_free_ast(node->unary_op.operand);
-        break;
-    case NODE_BLOCK: {
-            for (unsigned i = 0; i < node->block.statements.num_items; i++) {
-                parser_free_ast(node->block.statements.data[i]);
-            }
-            ast_darray_free(&node->block.statements);
-            break;
-        }
-    case NODE_FUNCTION_CALL:
-        ast_darray_free(&node->func_call.parameters);
-        break;
-    case NODE_WHILE:
-        parser_free_ast(node->while_loop.block);
-        parser_free_ast(node->while_loop.condition_expr);
-        break;
-    case NODE_ARRAY_SUBSCRIPT:
-        parser_free_ast(node->array_subscript.index_expr);
-        parser_free_ast(node->array_subscript.target);
-        break;
-    default:
-        printf("Don't know how to free node type %d\n", node->type);
-        ASSERT(0);
-    }
-
-    free(node);
+void parser_free(ast_node_t *node) {
+    lscope_free();
+    types_free();
+    free_ast(node);
 }
 
 static void print_ast_indent(int indent_level) {

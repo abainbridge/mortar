@@ -31,6 +31,10 @@ void types_init(void) {
     hashtab_put(&g_types, &sv, &string);
 }
 
+void types_free(void) {
+    hashtab_destroy(&g_types);
+}
+
 type_info_t *types_get_obj_type(strview_t *type_name) {
     return hashtab_get(&g_types, type_name);
 }

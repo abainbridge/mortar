@@ -62,6 +62,10 @@ hashtab_t hashtab_create(void) {
     return ht;
 }
 
+void hashtab_destroy(hashtab_t *ht) {
+    free(ht->entries);
+}
+
 void hashtab_put(hashtab_t* ht, strview_t const *key, void *value) {
     if (ht->count >= ht->capacity * 0.7)
         resize_table(ht);
