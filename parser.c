@@ -136,7 +136,7 @@ static ast_node_t *parse_primary(void) {
     }
     else if (current_token.type == TOKEN_IDENTIFIER) {
         rv = create_ast_node(NODE_IDENTIFIER, &current_token);
-        tokenizer_next_token();
+        if (!tokenizer_next_token()) goto error;
     }
     else if (current_token.type == TOKEN_NUMBER) {
         rv = create_ast_node(NODE_NUMBER, &current_token);
@@ -197,7 +197,7 @@ static ast_node_t *parse_postfix(void) {
             break;
         }
 
-        tokenizer_next_token();
+        if (!tokenizer_next_token()) goto error;
         expr = tmp;
         tmp = NULL;
     }
@@ -314,7 +314,7 @@ static ast_node_t *parse_assignment(ast_node_t *left) {
         report_error("Expected semicolon. Got ", &current_token);
         goto error;
     }
-    tokenizer_next_token();
+    if (!tokenizer_next_token()) goto error;
 
     assignment = create_ast_node(NODE_ASSIGNMENT, &assign_token);
     assignment->assignment.left = left;
@@ -405,6 +405,7 @@ static ast_node_t *parse_while_statement(void) {
 
     if (!tokenizer_next_token()) goto error;
     node->while_loop.block = parse_statement_or_block();
+    if (!node->while_loop.block) goto error;
 
     return node;
 
@@ -427,7 +428,7 @@ static ast_node_t *parse_statement(void) {
         return parse_while_statement();
 
     if (current_token.type == TOKEN_SEMICOLON) {
-        tokenizer_next_token();
+        if (!tokenizer_next_token()) goto error;
         return create_ast_node(NODE_EMPTY, &current_token);
     }
 
@@ -444,11 +445,13 @@ static ast_node_t *parse_statement(void) {
         return parse_assignment(expr);
 
     if (current_token.type == TOKEN_SEMICOLON) {
-        tokenizer_next_token();
+        if (!tokenizer_next_token()) goto error;
         return expr;
     }
 
     report_error("Expected ; after expression. Got ", &current_token);
+
+error:
     free_ast(expr);
     return NULL;
 }
