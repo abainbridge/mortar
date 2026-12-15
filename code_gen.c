@@ -127,8 +127,7 @@ static void gen_assignment(ast_node_t *node) {
     ASSERT(node->type == NODE_ASSIGNMENT);
 
     // Evaluate RHS into rax.
-    ast_node_t *right = node->assignment.right;
-    gen_node(right);
+    gen_node(node->assignment.right);
 
     ast_node_t *left = node->assignment.left;
     if (left->type == NODE_IDENTIFIER) {
@@ -139,8 +138,28 @@ static void gen_assignment(ast_node_t *node) {
         type_info_t *type = lscope_get_variable(&left->token.text);
         ASSERT(type);
 
-        // Copy RAX to that address on the stack.
-        asm_emit_mov_reg_to_stack(REG_RAX, offset, type->num_bytes);
+        if (type->element_type) {
+            // Emit code to call darray_set().
+
+            // param 0: darray_t *arr
+            asm_emit_lea(g_assembler.param_regs[0], REG_RBP, -(i64)offset - type->num_bytes);
+
+            // Param 1: void *items. RAX is a pointer to a strview_t. The first
+            // field is the pointer we need to load.
+            asm_emit_mem_load(g_assembler.param_regs[1], REG_RAX, sizeof(void*));
+
+            // Param 2: unsigned num_items
+            asm_emit_mov_imm_64(g_assembler.param_regs[2], 5);
+
+            // Param 3: unsigned item_num_bytes
+            asm_emit_mov_imm_64(g_assembler.param_regs[3], type->element_type->num_bytes);
+
+            gen_func_call_helper((u64)darray_set);
+        }
+        else {
+            // Copy RAX to that address on the stack.
+            asm_emit_mov_reg_to_stack(REG_RAX, offset, type->num_bytes);
+        }
     }
     else if (left->type == NODE_ARRAY_SUBSCRIPT) {
         gen_push_reg(REG_RAX);
@@ -178,7 +197,10 @@ static void gen_identifier(ast_node_t *node) {
     type_info_t *type = lscope_get_variable(&node->token.text);
     ASSERT(type);
     unsigned offset = sframe_get_variable_offset(&node->token.text);
-    asm_emit_mov_stack_to_reg(REG_RAX, offset, type->num_bytes);
+    if (type->element_type)
+        asm_emit_lea(REG_RAX, REG_RBP, -(i64)offset - type->num_bytes);
+    else
+        asm_emit_mov_stack_to_reg(REG_RAX, offset, type->num_bytes);
 }
 
 static void gen_compare(ast_node_t *node) {
@@ -231,12 +253,14 @@ static void gen_function_call(ast_node_t *node) {
 
 static void gen_variable_declaration(ast_node_t *node) {
     unsigned num_bytes = node->var_decl.type_info.num_bytes;
-    unsigned offset = sframe_add_variable(&node->token.text, num_bytes);
+    unsigned alignment = 1;
+    if (node->var_decl.type_info.element_type)
+        alignment = sizeof(void *);
+    unsigned offset = sframe_add_variable(&node->token.text, num_bytes, alignment);
+    if (!node->var_decl.assignment || node->var_decl.type_info.element_type)
+        asm_emit_zero_stack_range(offset, num_bytes);
     if (node->var_decl.assignment) {
         gen_node(node->var_decl.assignment);
-    }
-    else {
-        asm_emit_zero_stack_range(offset, num_bytes);
     }
 }
 

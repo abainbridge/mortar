@@ -149,6 +149,8 @@ int main() {
     // Strings
     run_test("{ print(\"Hello\"); }", NONE, 5);
     run_test("{ string[] a; a.append(\"foo\"); println(a[0]); }", NONE, 3);
+    run_test("{ string s = \"Hello\"; s[0] = 80; s[2] = 90; s[1]; }", NONE, 'e');
+    run_test("{ string s = \"Hello\"; s = \"World\"; println(s); s[1]; }", NONE, 'o');
 
     // Semantic analysis tests
     run_test("{ a = 1; }", PARSE, RV_ANY);

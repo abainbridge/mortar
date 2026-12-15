@@ -277,6 +277,35 @@ void asm_emit_indexed_store(asm_reg_t src_reg, asm_reg_t base_reg, asm_reg_t idx
     emit_indexed_mov(src_reg, base_reg, idx_reg, num_bytes, false);
 }
 
+void asm_emit_mem_load(asm_reg_t dst_reg, asm_reg_t src_reg, unsigned num_bytes) {
+    ASSERT((unsigned)dst_reg <= REG_R11);
+    ASSERT((unsigned)src_reg <= REG_R11);
+    ASSERT(num_bytes == 1 || num_bytes == 4 || num_bytes == 8);
+
+    u8 rex = num_bytes == 8 ? 0x48 : 0x40;
+    if (dst_reg >= REG_R8)
+        rex |= 0x04; // REX.R extends the destination register.
+    if (src_reg >= REG_R8)
+        rex |= 0x01; // REX.B extends the base register.
+
+    u8 c[5];
+    unsigned size = 0;
+    if (rex != 0x40)
+        c[size++] = rex;
+    if (num_bytes == 1)
+        c[size++] = 0x0f; // MOVZX into a 32-bit register zero-extends the byte.
+    c[size++] = num_bytes == 1 ? 0xb6 : 0x8b;
+
+    // RBP needs a zero disp8 because mod=00 with r/m=101 means RIP-relative.
+    u8 mod = src_reg == REG_RBP ? 0x40 : 0x00;
+    c[size++] = mod | ((dst_reg & 7) << 3) | (src_reg & 7);
+    if (src_reg == REG_RSP)
+        c[size++] = 0x24; // SIB with RSP as the base and no index.
+    if (src_reg == REG_RBP)
+        c[size++] = 0;
+    emit_bytes(c, size);
+}
+
 void asm_emit_call_rax(void) {
     u8 c[] = { 0xff, 0xd0 };
     emit_bytes(c, 2);

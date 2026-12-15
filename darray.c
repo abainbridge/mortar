@@ -14,6 +14,7 @@ void darray_set(darray_t *arr, void *items, unsigned num_items, unsigned item_nu
     unsigned pow2 = round_up_pow2(num_items);
     arr->data = realloc(arr->data, pow2 * item_num_bytes);
     memcpy(arr->data, items, num_items * item_num_bytes);
+    arr->num_items = num_items;
 }
 
 void darray_append(darray_t *arr, void *item, unsigned item_num_bytes) {

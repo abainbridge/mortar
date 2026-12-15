@@ -105,4 +105,34 @@ CURRENT STACK FRAME
 0x0ff1
 0x0ff0                                       <- RSP
 
--------------------
+
+*******************************************
+* Strings
+*******************************************
+
+Strings are darrays of u8. String literals are actually the strview_t the
+tokenizer stored. This is a cunning hack because strview_t and darray_t happen
+to be identical structs. The difference between them is that strview_t doesn't
+own the data it points to. This isn't a problem because we copy string literals
+whenever we assign them to a variable. There is no way to modify or free a
+string literal, so everything is fine.
+
+Summary of the rules for string ownership:
+
+* The only way to create a string variable is on the stack.
+
+* String variables own their data.
+
+* Modifying a string variable modifies the underlying darray.
+
+* Assigning to a string resizes the existing darray and copies the assigned
+value into it.
+
+* At the end of a scope block the compiler outputs a call to darray_free() for
+every string variable in the current stack frame. (TODO)
+
+* Passing a string literal to a function makes a temporary string variable on
+the stack. (TODO, maybe)
+
+* String expressions like "hello " + "world" generate a temporary string
+variable on the stack. (TODO)

@@ -4,13 +4,15 @@
 
 
 #include <stdbool.h>
-#include <stdlib.h>
 #include <string.h>
 
 
+// NOTE: This struct has the same content as darray_t so that we can treat it
+// as a read-only darray_t. This allows us to avoid a alloc, copy and free for
+// every string literal the compiler sees.
 typedef struct _strview_t {
     char const *data;
-    size_t len;
+    unsigned len;
 } strview_t;
 
 
