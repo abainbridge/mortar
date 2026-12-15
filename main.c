@@ -162,33 +162,15 @@ int main() {
          "{\n"
          "   u64 a = 1; u64 b = 1; u64 c;\n"
          "   while (a != 1134903170) {\n"
-         "       printf(\"hello\\n\");\n"
+         "       printf(\"hello %d\\n\", a);\n"
          "       c = a + b;\n"
-         "       a = b;\n"
+         "       a = b; # Looks, a comment\n"
          "       b = c;\n"
          "   }\n"
+         "   # Another comment\n"
          "   c;\n"
          "}",
          NONE, 1836311903);
-
-//     run_test(
-//         "{"
-//         "   u64 a; a = 1;"
-//         "   while (a != 1000000000) {"
-//         //        "       puts(\"hello\");"
-//         "       a = a + 111;"
-//         "   }"
-//         "}");
-
-//       run_test(
-//         "{\n"
-//         "   u64 i;\n"
-//         "   while (i != 3) {\n"
-//         "       puts(\"Hello\");\n"
-//         "       i = i + 1;\n"
-//         "   }\n"
-//         "}",
-//         true);
 
     return 0;
 }

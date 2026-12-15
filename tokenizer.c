@@ -34,8 +34,18 @@ static void next_char(void) {
     column++;
 }
 
+static void skip_comment(void) {
+    while (*c != '\n' && *c != '\0') {
+        next_char();
+    }
+}
+
 static void skip_whitespace(void) {
-    while (is_space(*c)) {
+    while (1) {
+        if (*c == '#')
+            skip_comment();
+        else if (!is_space(*c))
+            break;
         next_char();
     }
 }
