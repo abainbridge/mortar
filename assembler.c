@@ -306,9 +306,13 @@ void asm_emit_mem_load(asm_reg_t dst_reg, asm_reg_t src_reg, unsigned num_bytes)
     emit_bytes(c, size);
 }
 
-void asm_emit_call_rax(void) {
-    u8 c[] = { 0xff, 0xd0 };
-    emit_bytes(c, 2);
+void asm_emit_call_reg(asm_reg_t reg) {
+    ASSERT((unsigned)reg <= REG_R11);
+    u8 c[] = { 0x41, 0xff, 0xd0 | (reg & 7) };
+    if (reg >= REG_R8)
+        emit_bytes(c, 3);
+    else
+        emit_bytes(c + 1, 2);
 }
 
 void asm_emit_ret(void) {

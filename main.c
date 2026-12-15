@@ -137,6 +137,9 @@ int main() {
     run_test("{ u8 a = 0; while (a) ; }", NONE, RV_ANY);
     run_test("{ while (0) ; }", NONE, RV_ANY);
 
+    // Function calls
+    run_test("{ printf(\"%d\\n%c%s\", 123, 72, \"ello\"); }", NONE, RV_ANY);
+
     // Arrays
     run_test("{ u8[] a; a.append(6); a.append(7); a[1]; }", NONE, 7);
     run_test("{ u64[] a; a.append(1234); a[0]; }", NONE, 1234);
@@ -147,10 +150,9 @@ int main() {
     run_test("{ u8[] a; u64[] b; a.append(6); b.append(7); a[0] + b[0]; }", NONE, 13);
 
     // Strings
-    run_test("{ print(\"Hello\"); }", NONE, 5);
-    run_test("{ string[] a; a.append(\"foo\"); println(a[0]); }", NONE, 3);
+    run_test("{ string[] a; a.append(\"foo\"); printf(a); }", NONE, 3);
     run_test("{ string s = \"Hello\"; s[0] = 80; s[2] = 90; s[1]; }", NONE, 'e');
-    run_test("{ string s = \"Hello\"; s = \"World\"; println(s); s[1]; }", NONE, 'o');
+    run_test("{ string s = \"Hello\"; s = \"World\"; printf(s); s[1]; }", NONE, 'o');
 
     // Semantic analysis tests
     run_test("{ a = 1; }", PARSE, RV_ANY);
@@ -160,7 +162,7 @@ int main() {
          "{\n"
          "   u64 a = 1; u64 b = 1; u64 c;\n"
          "   while (a != 1134903170) {\n"
-         "       println(\"hello\");\n"
+         "       printf(\"hello\\n\");\n"
          "       c = a + b;\n"
          "       a = b;\n"
          "       b = c;\n"

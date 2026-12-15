@@ -50,17 +50,18 @@ static void gen_func_call_helper(u64 func_addr) {
     unsigned stack_padding_needed = -g_stack_num_bytes & 15;
 #ifdef _WIN32
     stack_padding_needed += 32;
+#else
+    // The System V ABI uses AL for the number of vector registers in variadic calls.
+	// TODO: Only emit this if the call is variadic.
+    asm_emit_mov_imm_64(REG_RAX, 0);
 #endif
 
     // Move the stack pointer to give required alignment and shadow space (on Windows).
     if (stack_padding_needed)
         asm_emit_stack_alloc(stack_padding_needed);
 
-    // Put address of func to call in rax
-    asm_emit_mov_imm_64(REG_RAX, func_addr);
-
-    // call rax
-    asm_emit_call_rax();
+    asm_emit_mov_imm_64(REG_R11, func_addr);
+    asm_emit_call_reg(REG_R11);
 
     // Deallocate the stack shadow space
     if (stack_padding_needed) {
@@ -219,7 +220,6 @@ static void gen_block(ast_node_t *node) {
 }
 
 static void gen_string_literal(ast_node_t *node) {
-    // Put string_addr in rax
     asm_emit_mov_imm_64(REG_RAX, (u64)&node->token.text);
 }
 
@@ -227,22 +227,24 @@ static void gen_function_call(ast_node_t *node) {
     ASSERT(node->type == NODE_FUNCTION_CALL);
 
     switch (node->func_call.callee->type) {
-    case NODE_IDENTIFIER:
-        // Visit each child node. Each visit will result in an integer/pointer on the stack.
-        ASSERT(node->func_call.parameters.num_items <= 4);
-        for (unsigned i = 0; i < node->func_call.parameters.num_items; i++) {
+    case NODE_IDENTIFIER: {
+        unsigned num_args = node->func_call.parameters.num_items;
+        ASSERT(num_args <= 4);
+        // A call in an argument expression can overwrite argument registers,
+		// so we push the the eval results to the stack.
+        for (unsigned i = 0; i < num_args; i++) {
             gen_node(node->func_call.parameters.data[i]);
-            // todo
-            // Get parameters from the stack and into registers RCX, RDX, R8, R9.
-            asm_reg_t dst_reg = g_assembler.param_regs[i];
-            asm_emit_mov_reg_reg(dst_reg, REG_RAX);
+            gen_push_reg(REG_RAX);
         }
+        for (unsigned i = num_args; i > 0; i--)
+            gen_pop_reg(g_assembler.param_regs[i - 1]);
 
         u64 func_addr = msl_get_func_addr(&node->func_call.callee->token.text);
         if (!func_addr)
             ABORT("Unknown function.");
         gen_func_call_helper(func_addr);
         break;
+    }
     case NODE_MEMBER_EXPR:
         gen_function_call_member_expr(node);
         break;
@@ -385,6 +387,7 @@ void code_gen(ast_node_t *ast) {
     unsigned entry_point_offset = g_assembler.binary_size;
     asm_emit_func_entry();
     gen_node(ast);
-    asm_patch_func_entry(entry_point_offset, sframe_get_size());
+	unsigned sframe_size_aligned = (sframe_get_size() + 15) & ~15u;
+    asm_patch_func_entry(entry_point_offset, sframe_size_aligned);
     asm_emit_func_exit();
 }

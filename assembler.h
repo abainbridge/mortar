@@ -58,7 +58,7 @@ void asm_emit_indexed_store(asm_reg_t src_reg, asm_reg_t base_reg, asm_reg_t idx
 void asm_emit_mem_load(asm_reg_t dst_reg, asm_reg_t src_reg, unsigned num_bytes);
 
 // Function calls
-void asm_emit_call_rax(void);
+void asm_emit_call_reg(asm_reg_t reg);
 void asm_emit_ret(void);
 
 // Comparisons
