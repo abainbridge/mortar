@@ -3,16 +3,12 @@
 
 // This project's headers
 #include "common.h"
+#include "types.h"
 #include "strview.h"
 
 
 enum { MAX_SFRAME_ITEMS = 100 };
 
-
-typedef struct {
-    strview_t *name;
-    unsigned offset;
-} sframe_item_t;
 
 typedef struct {
     sframe_item_t items[MAX_SFRAME_ITEMS];
@@ -29,28 +25,32 @@ void sframe_init(void) {
     g_sframe.current_offset = 0;
 }
 
-unsigned sframe_add_variable(strview_t *name, unsigned num_bytes, unsigned alignment) {
+unsigned sframe_add_variable(strview_t *name, type_info_t *type_info) {
     if (g_sframe.num_items >= MAX_SFRAME_ITEMS)
         FATAL_ERROR("Too many items in current stack frame. Limit is %d\n", MAX_SFRAME_ITEMS);
 
+    unsigned alignment = 1;
+    if (type_info->element_type)
+        alignment = sizeof(void *);
+
     unsigned offset = (g_sframe.current_offset + alignment - 1) & ~(alignment - 1);
     g_sframe.items[g_sframe.num_items].name = name;
+    g_sframe.items[g_sframe.num_items].type = type_info;
     g_sframe.items[g_sframe.num_items].offset = offset;
     g_sframe.num_items++;
-    g_sframe.current_offset = offset + num_bytes;
+    g_sframe.current_offset = offset + type_info->num_bytes;
 
     return offset;
 }
 
-unsigned sframe_get_variable_offset(strview_t *name) {
+sframe_item_t *sframe_get_variable(strview_t *name) {
     for (unsigned i = 0; i < g_sframe.num_items; i++) {
         if (strview_cmp(g_sframe.items[i].name, name)) {
-            return g_sframe.items[i].offset;
+            return &g_sframe.items[i];
         }
     }
 
-    FATAL_ERROR("Couldn't find storage offset for variable '" SV_FMT "'", SV_ARG(*name));
-    return 0;
+    return NULL;
 }
 
 unsigned sframe_get_size(void) {

@@ -7,7 +7,6 @@ srcs="
     code_gen.c
     darray.c
     hash_table.c
-    lexical_scope.c
     main.c
     mortar_standard_library.c
     parser.c

@@ -4,7 +4,6 @@
 // This project's headers
 #include "assembler.h"
 #include "common.h"
-#include "lexical_scope.h"
 #include "mortar_standard_library.h"
 #include "parser.h"
 #include "runner.h"
@@ -73,8 +72,8 @@ static void gen_function_call_member_expr(ast_node_t *fc) {
     ast_node_t *me = fc->member_expr.target;
     ASSERT(me->member_expr.target->type == NODE_IDENTIFIER);
     strview_t target_name = me->member_expr.target->token.text;
-    type_info_t *target_type = lscope_get_variable(&target_name);
-    type_info_t const *element_type = target_type->element_type;
+    sframe_item_t *target = sframe_get_variable(&target_name);
+    type_info_t const *element_type = target->type->element_type;
     ASSERT(element_type);
 
     if (strview_cmp_cstr(&me->token.text, "append")) {
@@ -86,8 +85,7 @@ static void gen_function_call_member_expr(ast_node_t *fc) {
         // size of item we're appending goes in param reg 2
 
         // Put the address of the darray we're appending to in param reg 0.
-        unsigned darray_offset = sframe_get_variable_offset(&target_name);
-        asm_emit_lea(g_assembler.param_regs[0], REG_RBP, -(darray_offset + target_type->num_bytes));
+        asm_emit_lea(g_assembler.param_regs[0], REG_RBP, -(target->offset + target->type->num_bytes));
 
         // Eval the param expression
         gen_node(fc->func_call.parameters.data[0]);
@@ -133,17 +131,14 @@ static void gen_assignment(ast_node_t *node) {
     ast_node_t *left = node->assignment.left;
     if (left->type == NODE_IDENTIFIER) {
         // Get address of LHS.
-        unsigned offset = sframe_get_variable_offset(&left->token.text);
+        sframe_item_t *l_var = sframe_get_variable(&left->token.text);
 
-        // Get type of LHS.
-        type_info_t *type = lscope_get_variable(&left->token.text);
-        ASSERT(type);
-
-        if (type->element_type) {
+        if (l_var->type->element_type) {
             // Emit code to call darray_set().
 
             // param 0: darray_t *arr
-            asm_emit_lea(g_assembler.param_regs[0], REG_RBP, -(i64)offset - type->num_bytes);
+            asm_emit_lea(g_assembler.param_regs[0], REG_RBP,
+                -(i64)l_var->offset - l_var->type->num_bytes);
 
             // Param 1: void *items. RAX is a pointer to a strview_t. The first
             // field is the pointer we need to load.
@@ -153,13 +148,13 @@ static void gen_assignment(ast_node_t *node) {
             asm_emit_mov_imm_64(g_assembler.param_regs[2], 5);
 
             // Param 3: unsigned item_num_bytes
-            asm_emit_mov_imm_64(g_assembler.param_regs[3], type->element_type->num_bytes);
+            asm_emit_mov_imm_64(g_assembler.param_regs[3], l_var->type->element_type->num_bytes);
 
             gen_func_call_helper((u64)darray_set);
         }
         else {
             // Copy RAX to that address on the stack.
-            asm_emit_mov_reg_to_stack(REG_RAX, offset, type->num_bytes);
+            asm_emit_mov_reg_to_stack(REG_RAX, l_var->offset, l_var->type->num_bytes);
         }
     }
     else if (left->type == NODE_ARRAY_SUBSCRIPT) {
@@ -195,13 +190,11 @@ static void gen_binary_op(ast_node_t *node) {
 
 // This function is only used to read from an identifier.
 static void gen_identifier(ast_node_t *node) {
-    type_info_t *type = lscope_get_variable(&node->token.text);
-    ASSERT(type);
-    unsigned offset = sframe_get_variable_offset(&node->token.text);
-    if (type->element_type)
-        asm_emit_lea(REG_RAX, REG_RBP, -(i64)offset - type->num_bytes);
+    sframe_item_t *var = sframe_get_variable(&node->token.text);
+    if (var->type->element_type)
+        asm_emit_lea(REG_RAX, REG_RBP, -(i64)var->offset - var->type->num_bytes);
     else
-        asm_emit_mov_stack_to_reg(REG_RAX, offset, type->num_bytes);
+        asm_emit_mov_stack_to_reg(REG_RAX, var->offset, var->type->num_bytes);
 }
 
 static void gen_compare(ast_node_t *node) {
@@ -258,9 +251,10 @@ static void gen_variable_declaration(ast_node_t *node) {
     unsigned alignment = 1;
     if (node->var_decl.type_info.element_type)
         alignment = sizeof(void *);
-    unsigned offset = sframe_add_variable(&node->token.text, num_bytes, alignment);
+// TODO: Store sframe_item_t in the node instead of type_info, then we can avoid this lookup.
+    sframe_item_t *var = sframe_get_variable(&node->token.text);
     if (!node->var_decl.assignment || node->var_decl.type_info.element_type)
-        asm_emit_zero_stack_range(offset, num_bytes);
+        asm_emit_zero_stack_range(var->offset, num_bytes);
     if (node->var_decl.assignment) {
         gen_node(node->var_decl.assignment);
     }
@@ -288,9 +282,9 @@ static void gen_while_loop(ast_node_t *node) {
 static type_info_t const *gen_get_array_subscript_addr(ast_node_t *node) {
     ast_node_t *target = node->array_subscript.target;
     ASSERT(target->type == NODE_IDENTIFIER);
-    type_info_t *target_type = lscope_get_variable(&target->token.text);
-    ASSERT(target_type->element_type);
-    unsigned array_end_offset = sframe_get_variable_offset(&target->token.text) + target_type->num_bytes;
+    sframe_item_t *var = sframe_get_variable(&target->token.text);
+    ASSERT(var->type->element_type);
+    unsigned array_end_offset = var->offset + var->type->num_bytes;
 
     gen_node(node->array_subscript.index_expr);
     asm_emit_mov_reg_reg(REG_R11, REG_RAX);
@@ -304,7 +298,7 @@ static type_info_t const *gen_get_array_subscript_addr(ast_node_t *node) {
 
     asm_emit_mov_stack_to_reg(REG_R10, array_end_offset - sizeof(void *), sizeof(void *));
 
-    return target_type->element_type;
+    return var->type->element_type;
 }
 
 static void gen_array_subscript_read(ast_node_t *node) {
@@ -367,7 +361,6 @@ static void gen_node(ast_node_t *node) {
 
 void code_gen(ast_node_t *ast) {
     asm_init();
-    sframe_init();
 
     // First output the bounds check failure thunk. The bounds check failure 
     // handling routine is implemented in runner_asm.asm. As a result, it is

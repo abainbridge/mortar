@@ -3,7 +3,7 @@
 
 // This project's headers
 #include "common.h"
-#include "lexical_scope.h"
+#include "stack_frame.h"
 #include "tokenizer.h"
 #include "types.h"
 
@@ -287,13 +287,13 @@ error:
 static ast_node_t *parse_assignment(ast_node_t *left) {
     ast_node_t *right = NULL;
     if (left->type == NODE_IDENTIFIER) {
-        if (!lscope_get_variable(&left->token.text)) {
+        if (!sframe_get_variable(&left->token.text)) {
             report_error("Unknown identifier ", &left->token);
             goto error;
         }
     }
     else if (left->type == NODE_ARRAY_SUBSCRIPT) {
-        if (!lscope_get_variable(&left->array_subscript.target->token.text)) {
+        if (!sframe_get_variable(&left->array_subscript.target->token.text)) {
             report_error("Unknown array ", &left->token);
             goto error;
         }
@@ -350,14 +350,14 @@ static ast_node_t *parse_variable_declaration(type_info_t const *obj_type) {
     if (current_token.type != TOKEN_IDENTIFIER)
         return report_error("Expected variable name. Got ", &current_token);
 
-    if (lscope_get_variable(&current_token.text))
+    if (sframe_get_variable(&current_token.text))
         return report_error("Duplicate declaration of variable ", &current_token);
 
     node = create_ast_node(NODE_VARIABLE_DECLARATION, &current_token);
     node->var_decl.type_info = declaration_type;
 
     // Store the variable and type
-    lscope_add_variable(&current_token.text, &node->var_decl.type_info);
+    sframe_add_variable(&node->token.text, &node->var_decl.type_info);
 
     if (!tokenizer_next_token())
         goto error;
@@ -546,14 +546,13 @@ static void free_ast(ast_node_t *node) {
 // ***************************************************************************
 
 ast_node_t *parser_parse(char const *source_code) {
-    lscope_init();
+    sframe_init();
     types_init();
     tokenizer_init(source_code);
     return parse_block();
 }
 
 void parser_free(ast_node_t *node) {
-    lscope_free();
     types_free();
     free_ast(node);
 }
