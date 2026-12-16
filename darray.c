@@ -5,9 +5,18 @@
 
 
 static unsigned round_up_pow2(unsigned x) {
+#ifdef _MSC_VER
+    unsigned long index;
+    if (x <= 1)
+        return 1;
+
+    _BitScanReverse(&index, x - 1);
+    return 2u << index;
+#else
     if (x <= 1)
         return 1;
     return 1u << (32 - __builtin_clz(x - 1));
+#endif
 }
 
 void darray_set(darray_t *arr, void *items, unsigned num_items, unsigned item_num_bytes) {

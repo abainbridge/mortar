@@ -238,6 +238,7 @@ static void emit_indexed_mov(asm_reg_t reg, asm_reg_t base_reg, asm_reg_t idx_re
     ASSERT((unsigned)idx_reg <= REG_R11 && idx_reg != REG_RSP);
     ASSERT(num_bytes == 1 || num_bytes == 8);
 
+    u8 c[6];
     bool is_qword = (num_bytes == 8);
     bool needs_disp8 = (base_reg == REG_RBP); // RBP needs an explicit displacement in a SIB address.
     u8 rex = is_qword ? 0x48 : 0x40;
@@ -248,7 +249,6 @@ static void emit_indexed_mov(asm_reg_t reg, asm_reg_t base_reg, asm_reg_t idx_re
     if (base_reg >= REG_R8)
         rex |= 0x01; // REX.B extends the SIB base.
 
-    u8 c[6];
     unsigned size = 0;
     bool needs_low_byte_rex = !is_load && !is_qword && reg >= REG_RSP; // Selects SPL/BPL/SIL/DIL for registers 4–7.
     if (rex != 0x40 || needs_low_byte_rex)
@@ -282,13 +282,13 @@ void asm_emit_mem_load(asm_reg_t dst_reg, asm_reg_t src_reg, unsigned num_bytes)
     ASSERT((unsigned)src_reg <= REG_R11);
     ASSERT(num_bytes == 1 || num_bytes == 4 || num_bytes == 8);
 
+    u8 c[5];
     u8 rex = num_bytes == 8 ? 0x48 : 0x40;
     if (dst_reg >= REG_R8)
         rex |= 0x04; // REX.R extends the destination register.
     if (src_reg >= REG_R8)
         rex |= 0x01; // REX.B extends the base register.
 
-    u8 c[5];
     unsigned size = 0;
     if (rex != 0x40)
         c[size++] = rex;

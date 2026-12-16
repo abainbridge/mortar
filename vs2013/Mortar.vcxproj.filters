@@ -14,6 +14,7 @@
     <ClCompile Include="..\lexical_scope.c" />
     <ClCompile Include="..\time.c" />
     <ClCompile Include="..\runner.c" />
+    <ClCompile Include="..\mortar_standard_library.c" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\parser.h" />
@@ -29,6 +30,7 @@
     <ClInclude Include="..\lexical_scope.h" />
     <ClInclude Include="..\time.h" />
     <ClInclude Include="..\runner.h" />
+    <ClInclude Include="..\mortar_standard_library.h" />
   </ItemGroup>
   <ItemGroup>
     <MASM Include="..\runner_asm.asm" />
