@@ -3,7 +3,6 @@
 
 // This project's headers
 #include "common.h"
-#include "hash_table.h"
 #include "strview.h"
 
 

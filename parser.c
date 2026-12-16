@@ -3,7 +3,6 @@
 
 // This project's headers
 #include "common.h"
-#include "hash_table.h"
 #include "lexical_scope.h"
 #include "tokenizer.h"
 #include "types.h"
