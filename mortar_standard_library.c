@@ -41,7 +41,7 @@ unsigned msl_printf(strview_t *fmt, ...) {
             c = '\n';
             i++;
         }
-        else if (num_args < 3 && strchr("cds", d)) {
+        else if (c == '%' && num_args < 3) {
             if (d == 'c') {
                 int digits = printf("%c", (char)va_arg(args, u64));
                 if (digits > 0) {
@@ -54,7 +54,7 @@ unsigned msl_printf(strview_t *fmt, ...) {
                     written += digits;
                 }
             }
-            else {
+            else if (d == 's') {
                 strview_t *text = va_arg(args, strview_t *);
                 if (text->len) {
                     written += fwrite(text->data, 1, text->len, stdout);
