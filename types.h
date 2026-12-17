@@ -1,11 +1,14 @@
 #pragma once
 
-#include "hash_table.h"
+
+typedef struct _strview_t strview_t;
+
 
 typedef struct _type_info_t {
     unsigned num_bytes; // Storage size of a value of this type.
     struct _type_info_t const *element_type; // NULL for scalar types.
 } type_info_t;
+
 
 void types_init(void);
 void types_free(void);

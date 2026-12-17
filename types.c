@@ -1,6 +1,8 @@
 // Own header
 #include "types.h"
+
 #include "darray.h"
+#include "hash_table.h"
 
 
 static hashtab_t g_types;
