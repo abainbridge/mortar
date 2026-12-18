@@ -91,3 +91,17 @@ modifies the element in place.
 not allowed. This might change.
 
 * string is a built-in type, based on u8[].
+
+
+## Compiler passes
+
+1. Parse. Generates AST, but with type info unpopulated.
+
+2. Program checking. Grows and shrinks an array of scope blocks as tree
+traversal progresses. Checks that variables are in scope and don't clash with
+an existing one. Calculates the types for all identifiers, expression nodes,
+function calls etc.
+
+3. Code gen. Creates a struct to record stack frame info for each function.
+Determines locations for all variables and temporaries. Frees the stack frame
+info after generating the code for a function.

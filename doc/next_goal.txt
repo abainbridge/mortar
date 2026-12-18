@@ -1,0 +1,49 @@
+Ultimate goal is something like:
+
+void ConvertCStyleComments() {
+    # Converts any single line C style comments that are at the end of a line
+    # into C++ style comments.
+    string text = GetTextBlock()
+    string[] lines = text.split("\n")
+    string output
+    for u64 i = 0; i < lines.len(); i++ {
+        string l = lines[i]
+        if l.len() > 0 and l[-1] == "\r" {
+            l = l[:-1]
+        }
+
+        u64 open_idx = l.rfind('/*')
+        if open_idx >= 0 {
+            u64 close_idx = l[open_idx:].find('*/')
+            if close_idx >= 0 and l[open_idx + close_idx:].strip().len() == 2 {
+                # Cool we've found a single line C style comment.
+                close_idx += open_idx
+                while l[close_idx - 1].is_space() {
+                    close_idx--
+                }
+
+                l = l[:open_idx] + '//' + l[open_idx + 2 : close_idx]
+            }
+        }
+
+        output += l + '\n'
+    }
+
+    editor.send_command("CurrentDoc", "Replace", output)
+    RestoreCursorPos()
+}
+
+Todo:
+
+* Make type checking work better
+* Free darrays on stack frame exit
+* Slices
+* For loops
+* If statements
+* ++ and -- operators on integers
+* + operator on strings
+* and/or operators for conditional expressions
+* string funcs: len(), split(), find(), rfind(), strip(), is_space()
+* Proper error handling instead of aborts
+* User defined functions
+* Mechanism to allow integration with Code Trowel
