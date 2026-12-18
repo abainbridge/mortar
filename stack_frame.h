@@ -8,8 +8,8 @@ typedef struct _strview_t strview_t;
 typedef struct _type_info_t type_info_t;
 
 typedef struct {
-    strview_t *name;   // \ These two point
-    type_info_t *type; // / into an AST node
+    strview_t *name;        // \ These two point
+    type_info_t *type_info; // / into an AST node
     unsigned offset;
 } sframe_item_t;
 

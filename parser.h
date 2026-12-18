@@ -26,7 +26,7 @@ typedef enum {
 } ast_node_type_t;
 
 typedef struct _ast_node_t {
-    ast_node_type_t type;
+    ast_node_type_t node_type;
 
     union {
         struct {

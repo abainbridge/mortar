@@ -29,7 +29,7 @@ typedef enum {
 } TokenType;
 
 typedef struct {
-    TokenType type;
+    TokenType tok_type;
     strview_t text;
     int line;
     int column;

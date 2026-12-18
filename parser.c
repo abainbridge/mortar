@@ -47,7 +47,7 @@ static void free_ast(ast_node_t *);
 
 static void *report_error(char const *msg, Token const *bad_token) {
     // Slight hack to improve error messages in the case of getting EOF.
-    if (bad_token->type == TOKEN_EOF) {
+    if (bad_token->tok_type == TOKEN_EOF) {
         msg = "Unexpected End of File after. ";
         bad_token = &prev_token;
     }
@@ -72,7 +72,7 @@ static void *report_error(char const *msg, Token const *bad_token) {
 
 static ast_node_t *create_ast_node(ast_node_type_t type, Token const *token) {
     ast_node_t *node = calloc(1, sizeof(ast_node_t));
-    node->type = type;
+    node->node_type = type;
     node->token = *token;
     return node;
 }
@@ -82,7 +82,7 @@ static ast_node_t *create_ast_node(ast_node_type_t type, Token const *token) {
 static ast_node_t *parse_statement_or_block(void) {
     ast_node_t *node; // VS 2013 insists I put this here.
 
-    if (current_token.type == TOKEN_LBRACE)
+    if (current_token.tok_type == TOKEN_LBRACE)
         return parse_block();
 
     node = create_ast_node(NODE_BLOCK, &current_token);
@@ -98,18 +98,18 @@ static ast_node_t *parse_statement_or_block(void) {
 static ast_node_t *parse_func_call(ast_node_t *callee) {
     ast_node_t *rv = NULL;
 
-    if (callee->type != NODE_IDENTIFIER && callee->type != NODE_MEMBER_EXPR)
+    if (callee->node_type != NODE_IDENTIFIER && callee->node_type != NODE_MEMBER_EXPR)
         ABORT("Bad callee type");
 
     rv = create_ast_node(NODE_FUNCTION_CALL, &current_token);
     rv->func_call.callee = callee;
 
-    while (current_token.type != TOKEN_RPAREN) {
+    while (current_token.tok_type != TOKEN_RPAREN) {
         ast_node_t *expr = parse_expression();
         if (!expr) goto error;
         ast_darray_append(&rv->func_call.parameters, expr);
 
-        if (current_token.type == TOKEN_COMMA) {
+        if (current_token.tok_type == TOKEN_COMMA) {
             if (!tokenizer_next_token()) goto error;
         }
     }
@@ -124,21 +124,21 @@ error:
 static ast_node_t *parse_primary(void) {
     ast_node_t *rv = NULL;
 
-    if (current_token.type == TOKEN_LPAREN) {
+    if (current_token.tok_type == TOKEN_LPAREN) {
         if (!tokenizer_next_token()) goto error;
         rv = parse_expression();
         if (!rv) goto error;
-        if (current_token.type != TOKEN_RPAREN) {
+        if (current_token.tok_type != TOKEN_RPAREN) {
             report_error("Expected ). Got ", &current_token);
             goto error;
         }
         if (!tokenizer_next_token()) goto error;
     }
-    else if (current_token.type == TOKEN_IDENTIFIER) {
+    else if (current_token.tok_type == TOKEN_IDENTIFIER) {
         rv = create_ast_node(NODE_IDENTIFIER, &current_token);
         if (!tokenizer_next_token()) goto error;
     }
-    else if (current_token.type == TOKEN_NUMBER) {
+    else if (current_token.tok_type == TOKEN_NUMBER) {
         rv = create_ast_node(NODE_NUMBER, &current_token);
         if (!strview_to_int(&current_token.text, &rv->number.int_value)) {
             report_error("Expected number. Got ", &current_token);
@@ -146,7 +146,7 @@ static ast_node_t *parse_primary(void) {
         }
         if (!tokenizer_next_token()) goto error;
     }
-    else if (current_token.type == TOKEN_STRING) {
+    else if (current_token.tok_type == TOKEN_STRING) {
         rv = create_ast_node(NODE_STRING_LITERAL, &current_token);
         if (!tokenizer_next_token()) goto error;
     }
@@ -166,27 +166,27 @@ static ast_node_t *parse_postfix(void) {
     ast_node_t *tmp = NULL;
 
     while (1) {
-        if (current_token.type == TOKEN_LBRACKET) {
+        if (current_token.tok_type == TOKEN_LBRACKET) {
             // Array subscript
             if (!tokenizer_next_token()) goto error;
             tmp = create_ast_node(NODE_ARRAY_SUBSCRIPT, &current_token);
             tmp->array_subscript.target = expr;
             tmp->array_subscript.index_expr = parse_expression();
-            if (current_token.type != TOKEN_RBRACKET) goto error;
+            if (current_token.tok_type != TOKEN_RBRACKET) goto error;
         }
-        else if (current_token.type == TOKEN_LPAREN) {
+        else if (current_token.tok_type == TOKEN_LPAREN) {
             // Function call
-            if (expr->type != NODE_IDENTIFIER && expr->type != NODE_MEMBER_EXPR) {
+            if (expr->node_type != NODE_IDENTIFIER && expr->node_type != NODE_MEMBER_EXPR) {
                 report_error("Expected function name before (. Got ", &expr->token);
                 goto error;
             }
             if (!tokenizer_next_token()) goto error;
             tmp = parse_func_call(expr);
         }
-        else if (current_token.type == TOKEN_DOT) {
+        else if (current_token.tok_type == TOKEN_DOT) {
             // Struct member
             if (!tokenizer_next_token()) goto error;
-            if (current_token.type != TOKEN_IDENTIFIER) {
+            if (current_token.tok_type != TOKEN_IDENTIFIER) {
                 report_error("Expected identifier after '.'. Got ", &current_token);
                 goto error;
             }
@@ -213,7 +213,7 @@ error:
 static ast_node_t *parse_unary_expression(void) {
     ast_node_t *rv = NULL;
 
-    if (current_token.type == TOKEN_EXCLAMATION || current_token.type == TOKEN_MINUS) {
+    if (current_token.tok_type == TOKEN_EXCLAMATION || current_token.tok_type == TOKEN_MINUS) {
         rv = create_ast_node(NODE_UNARY_OP, &current_token);
         if (!tokenizer_next_token()) goto error;
         rv->unary_op.operand = parse_postfix();
@@ -233,7 +233,7 @@ static ast_node_t *parse_add_expression(void) {
     ast_node_t *equals = NULL;
     if (!left) goto error;
 
-    if (current_token.type == TOKEN_PLUS || current_token.type == TOKEN_MINUS) {
+    if (current_token.tok_type == TOKEN_PLUS || current_token.tok_type == TOKEN_MINUS) {
         equals = create_ast_node(NODE_BINARY_OP, &current_token);
         equals->binary_op.left = left;
 
@@ -262,7 +262,7 @@ static ast_node_t *parse_compare_expression(void) {
     ast_node_t *left = parse_add_expression();
     if (!left) goto error;
 
-    if (current_token.type == TOKEN_COMPARISON) {
+    if (current_token.tok_type == TOKEN_COMPARISON) {
         ast_node_t *comparsion; // VS2013 insists I have to put this up here.
 
         comparsion = create_ast_node(NODE_COMPARE, &current_token);
@@ -286,13 +286,13 @@ error:
 
 static ast_node_t *parse_assignment(ast_node_t *left) {
     ast_node_t *right = NULL;
-    if (left->type == NODE_IDENTIFIER) {
+    if (left->node_type == NODE_IDENTIFIER) {
         if (!sframe_get_variable(&left->token.text)) {
             report_error("Unknown identifier ", &left->token);
             goto error;
         }
     }
-    else if (left->type == NODE_ARRAY_SUBSCRIPT) {
+    else if (left->node_type == NODE_ARRAY_SUBSCRIPT) {
         if (!sframe_get_variable(&left->array_subscript.target->token.text)) {
             report_error("Unknown array ", &left->token);
             goto error;
@@ -301,7 +301,7 @@ static ast_node_t *parse_assignment(ast_node_t *left) {
     else
         return report_error("LHS of assignment must be a variable or array subscript.", &left->token);
 
-    ASSERT(current_token.type == TOKEN_ASSIGN);
+    ASSERT(current_token.tok_type == TOKEN_ASSIGN);
     Token assign_token = current_token;
 
     ast_node_t *assignment = NULL;
@@ -310,7 +310,7 @@ static ast_node_t *parse_assignment(ast_node_t *left) {
     right = parse_expression();
     if (!right) goto error;
 
-    if (current_token.type != TOKEN_SEMICOLON) {
+    if (current_token.tok_type != TOKEN_SEMICOLON) {
         report_error("Expected semicolon. Got ", &current_token);
         goto error;
     }
@@ -337,9 +337,9 @@ static ast_node_t *parse_variable_declaration(type_info_t const *obj_type) {
     // Get type modifiers, eg array brackets
     type_info_t declaration_type = *obj_type;
     if (!tokenizer_next_token()) return NULL;
-    if (current_token.type == TOKEN_LBRACKET) {
+    if (current_token.tok_type == TOKEN_LBRACKET) {
         if (!tokenizer_next_token()) return NULL;
-        if (current_token.type != TOKEN_RBRACKET) {
+        if (current_token.tok_type != TOKEN_RBRACKET) {
             return report_error("Expected ]. Got ", &current_token);
         }
 
@@ -347,7 +347,7 @@ static ast_node_t *parse_variable_declaration(type_info_t const *obj_type) {
         declaration_type = types_array_of(obj_type);
     }
 
-    if (current_token.type != TOKEN_IDENTIFIER)
+    if (current_token.tok_type != TOKEN_IDENTIFIER)
         return report_error("Expected variable name. Got ", &current_token);
 
     if (sframe_get_variable(&current_token.text))
@@ -362,12 +362,12 @@ static ast_node_t *parse_variable_declaration(type_info_t const *obj_type) {
     if (!tokenizer_next_token())
         goto error;
 
-    if (current_token.type == TOKEN_ASSIGN) {
+    if (current_token.tok_type == TOKEN_ASSIGN) {
         ast_node_t *left = create_ast_node(NODE_IDENTIFIER, &prev_token);
         node->var_decl.assignment = parse_assignment(left);
     }
     else {
-        if (current_token.type != TOKEN_SEMICOLON) {
+        if (current_token.tok_type != TOKEN_SEMICOLON) {
             report_error("Expected semicolon after variable declaration. Got ", &current_token);
             goto error;
         }
@@ -384,12 +384,12 @@ error:
 }
 
 static ast_node_t *parse_while_statement(void) {
-    ASSERT(current_token.type == TOKEN_WHILE);
+    ASSERT(current_token.tok_type == TOKEN_WHILE);
 
     ast_node_t *node = create_ast_node(NODE_WHILE, &current_token);
     if (!tokenizer_next_token()) goto error;
 
-    if (current_token.type != TOKEN_LPAREN) {
+    if (current_token.tok_type != TOKEN_LPAREN) {
         report_error("Expected ( Got ", &current_token);
         goto error;
     }
@@ -398,7 +398,7 @@ static ast_node_t *parse_while_statement(void) {
     node->while_loop.condition_expr = parse_expression();
     if (!node->while_loop.condition_expr) goto error;
 
-    if (current_token.type != TOKEN_RPAREN) {
+    if (current_token.tok_type != TOKEN_RPAREN) {
         report_error("Expected ) Got ", &current_token);
         goto error;
     }
@@ -415,24 +415,24 @@ error:
 }
 
 static bool expression_is_lvalue(ast_node_t *expr) {
-    if (expr->type == NODE_IDENTIFIER || expr->type == NODE_ARRAY_SUBSCRIPT)
+    if (expr->node_type == NODE_IDENTIFIER || expr->node_type == NODE_ARRAY_SUBSCRIPT)
         return true;
     return false;
 }
 
 static ast_node_t *parse_statement(void) {
-    if (current_token.type == TOKEN_LBRACE)
+    if (current_token.tok_type == TOKEN_LBRACE)
         return parse_block();
 
-    if (current_token.type == TOKEN_WHILE)
+    if (current_token.tok_type == TOKEN_WHILE)
         return parse_while_statement();
 
-    if (current_token.type == TOKEN_SEMICOLON) {
+    if (current_token.tok_type == TOKEN_SEMICOLON) {
         if (!tokenizer_next_token()) goto error;
         return create_ast_node(NODE_EMPTY, &current_token);
     }
 
-    if (current_token.type == TOKEN_IDENTIFIER) {
+    if (current_token.tok_type == TOKEN_IDENTIFIER) {
         type_info_t *this_type = types_get_obj_type(&current_token.text);
         if (this_type) {
             return parse_variable_declaration(this_type);
@@ -441,10 +441,10 @@ static ast_node_t *parse_statement(void) {
 
     ast_node_t *expr = parse_expression();
     if (!expr) return NULL;
-    if (expression_is_lvalue(expr) && current_token.type == TOKEN_ASSIGN)
+    if (expression_is_lvalue(expr) && current_token.tok_type == TOKEN_ASSIGN)
         return parse_assignment(expr);
 
-    if (current_token.type == TOKEN_SEMICOLON) {
+    if (current_token.tok_type == TOKEN_SEMICOLON) {
         if (!tokenizer_next_token()) goto error;
         return expr;
     }
@@ -459,13 +459,13 @@ error:
 static ast_node_t *parse_block(void) {
     ast_node_t *block = NULL;
 
-    if (current_token.type != TOKEN_LBRACE)
+    if (current_token.tok_type != TOKEN_LBRACE)
         return report_error("Expected { Got ", &current_token);
 
     if (!tokenizer_next_token()) return NULL;
 
     block = create_ast_node(NODE_BLOCK, &current_token);
-    while (current_token.type != TOKEN_RBRACE) {
+    while (current_token.tok_type != TOKEN_RBRACE) {
         ast_node_t *node = parse_statement();
         if (!node) goto error;
 
@@ -484,7 +484,7 @@ error:
 static void free_ast(ast_node_t *node) {
     if (!node) return;
 
-    switch (node->type) {
+    switch (node->node_type) {
     case NODE_NUMBER:
     case NODE_IDENTIFIER:
     case NODE_STRING_LITERAL:
@@ -533,7 +533,7 @@ static void free_ast(ast_node_t *node) {
         free_ast(node->member_expr.target);
         break;
     default:
-        printf("Don't know how to free node type %d\n", node->type);
+        printf("Don't know how to free node type %d\n", node->node_type);
         ASSERT(0);
     }
 
@@ -569,7 +569,7 @@ void parser_print_ast_node(ast_node_t *node, int indent_level) {
     }
 
     print_ast_indent(indent_level);
-    switch (node->type) {
+    switch (node->node_type) {
     case NODE_NUMBER:
         printf("NUMBER: %d\n", node->number.int_value);
         break;
@@ -587,7 +587,7 @@ void parser_print_ast_node(ast_node_t *node, int indent_level) {
         break;
     case NODE_BINARY_OP:
         printf("BINARY_OP: ");
-        switch (node->token.type) {
+        switch (node->token.tok_type) {
         case TOKEN_PLUS: printf("+\n"); break;
         case TOKEN_MINUS: printf("-\n"); break;
         case TOKEN_MULTIPLY: printf("*\n"); break;
@@ -611,7 +611,7 @@ void parser_print_ast_node(ast_node_t *node, int indent_level) {
         parser_print_ast_node(node->binary_op.right, indent_level + 2);
         break;
     case NODE_UNARY_OP:
-        printf("UNARY_OP: %c\n", node->token.type);
+        printf("UNARY_OP: %c\n", node->token.tok_type);
         parser_print_ast_node(node->unary_op.operand, indent_level + 2);
         break;
     case NODE_BLOCK: {
@@ -668,7 +668,7 @@ void parser_print_ast_node(ast_node_t *node, int indent_level) {
         break;
 
     default:
-        printf("Don't know how to print node type %d\n", node->type);
+        printf("Don't know how to print node type %d\n", node->node_type);
         ASSERT(0);
     }
 }

@@ -35,7 +35,7 @@ unsigned sframe_add_variable(strview_t *name, type_info_t *type_info) {
 
     unsigned offset = (g_sframe.current_offset + alignment - 1) & ~(alignment - 1);
     g_sframe.items[g_sframe.num_items].name = name;
-    g_sframe.items[g_sframe.num_items].type = type_info;
+    g_sframe.items[g_sframe.num_items].type_info = type_info;
     g_sframe.items[g_sframe.num_items].offset = offset;
     g_sframe.num_items++;
     g_sframe.current_offset = offset + type_info->num_bytes;

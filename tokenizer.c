@@ -53,7 +53,7 @@ static void skip_whitespace(void) {
 void tokenizer_init(char const *source_code) {
     input_code = source_code;
     c = source_code;
-    current_token.type = TOKEN_EOF; // Or some initial invalid state
+    current_token.tok_type = TOKEN_EOF; // Or some initial invalid state
     current_token.text = strview_empty();
     prev_token = current_token;
     line = 1;
@@ -79,7 +79,7 @@ static bool get_string(void) {
     int len = (int)(c - start_c);
     next_char();
     current_token.text = strview_create(start_c, len);
-    current_token.type = TOKEN_STRING;
+    current_token.tok_type = TOKEN_STRING;
     return true;
 }
 
@@ -93,7 +93,7 @@ bool tokenizer_next_token(void) {
     current_token.column = column;
 
     if (*c == '\0') {
-        current_token.type = TOKEN_EOF;
+        current_token.tok_type = TOKEN_EOF;
         return true;
     }
 
@@ -105,7 +105,7 @@ bool tokenizer_next_token(void) {
         }
         int length = (int)(c - start_c);
         current_token.text = strview_create(start_c, length);
-        current_token.type = TOKEN_NUMBER;
+        current_token.tok_type = TOKEN_NUMBER;
         return true;
     }
 
@@ -119,9 +119,9 @@ bool tokenizer_next_token(void) {
         current_token.text = strview_create(start_c, length);
 
         if (strview_cmp_cstr(&current_token.text, "while"))
-            current_token.type = TOKEN_WHILE;
+            current_token.tok_type = TOKEN_WHILE;
         else
-            current_token.type = TOKEN_IDENTIFIER;
+            current_token.tok_type = TOKEN_IDENTIFIER;
         return true;
     }
 
@@ -134,7 +134,7 @@ bool tokenizer_next_token(void) {
             case '=':
             case '<':
             case '>':
-                current_token.type = TOKEN_COMPARISON;
+                current_token.tok_type = TOKEN_COMPARISON;
                 current_token.text = strview_create(c, 2);
                 next_char();
                 next_char();
@@ -145,7 +145,7 @@ bool tokenizer_next_token(void) {
     switch (*c) {
     case '>':
     case '<':
-        current_token.type = TOKEN_COMPARISON;
+        current_token.tok_type = TOKEN_COMPARISON;
         next_char();
         break;
 
@@ -164,7 +164,7 @@ bool tokenizer_next_token(void) {
     case ']':
     case ',':
     case '.':
-        current_token.type = *c;
+        current_token.tok_type = *c;
         next_char();
         break;
     default:
@@ -178,12 +178,12 @@ bool tokenizer_next_token(void) {
 }
 
 // bool tokenizer_consume(TokenType expected_type) {
-//     if (current_token.type == expected_type) {
+//     if (current_token.tok_type == expected_type) {
 //         return tokenizer_next_token();
 //     }
 // 
 //     char const *expected = tokenizer_get_name_from_type(expected_type);
-//     char const *got = tokenizer_get_name_from_type(current_token.type);
+//     char const *got = tokenizer_get_name_from_type(current_token.tok_type);
 //     printf("Expected %s, but got %s ('%.*s') at line %d column %d\n",
 //         expected, got,
 //         (int)current_token.text.len, current_token.text.data,

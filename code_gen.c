@@ -70,10 +70,10 @@ static void gen_func_call_helper(u64 func_addr) {
 
 static void gen_function_call_member_expr(ast_node_t *fc) {
     ast_node_t *me = fc->member_expr.target;
-    ASSERT(me->member_expr.target->type == NODE_IDENTIFIER);
+    ASSERT(me->member_expr.target->node_type == NODE_IDENTIFIER);
     strview_t target_name = me->member_expr.target->token.text;
     sframe_item_t *target = sframe_get_variable(&target_name);
-    type_info_t const *element_type = target->type->element_type;
+    type_info_t const *element_type = target->type_info->element_type;
     ASSERT(element_type);
 
     if (strview_cmp_cstr(&me->token.text, "append")) {
@@ -85,7 +85,8 @@ static void gen_function_call_member_expr(ast_node_t *fc) {
         // size of item we're appending goes in param reg 2
 
         // Put the address of the darray we're appending to in param reg 0.
-        asm_emit_lea(g_assembler.param_regs[0], REG_RBP, -(target->offset + target->type->num_bytes));
+        asm_emit_lea(g_assembler.param_regs[0], REG_RBP,
+            -(target->offset + target->type_info->num_bytes));
 
         // Eval the param expression
         gen_node(fc->func_call.parameters.data[0]);
@@ -123,22 +124,22 @@ static void gen_function_call_member_expr(ast_node_t *fc) {
 // *********************************************
 
 static void gen_assignment(ast_node_t *node) {
-    ASSERT(node->type == NODE_ASSIGNMENT);
+    ASSERT(node->node_type == NODE_ASSIGNMENT);
 
     // Evaluate RHS into rax.
     gen_node(node->assignment.right);
 
     ast_node_t *left = node->assignment.left;
-    if (left->type == NODE_IDENTIFIER) {
+    if (left->node_type == NODE_IDENTIFIER) {
         // Get address of LHS.
         sframe_item_t *l_var = sframe_get_variable(&left->token.text);
 
-        if (l_var->type->element_type) {
+        if (l_var->type_info->element_type) {
             // Emit code to call darray_set().
 
             // param 0: darray_t *arr
             asm_emit_lea(g_assembler.param_regs[0], REG_RBP,
-                -(i64)l_var->offset - l_var->type->num_bytes);
+                -(i64)l_var->offset - l_var->type_info->num_bytes);
 
             // Param 1: void *items. RAX is a pointer to a strview_t. The first
             // field is the pointer we need to load.
@@ -148,16 +149,16 @@ static void gen_assignment(ast_node_t *node) {
             asm_emit_mov_imm_64(g_assembler.param_regs[2], 5);
 
             // Param 3: unsigned item_num_bytes
-            asm_emit_mov_imm_64(g_assembler.param_regs[3], l_var->type->element_type->num_bytes);
+            asm_emit_mov_imm_64(g_assembler.param_regs[3], l_var->type_info->element_type->num_bytes);
 
             gen_func_call_helper((u64)darray_set);
         }
         else {
             // Copy RAX to that address on the stack.
-            asm_emit_mov_reg_to_stack(REG_RAX, l_var->offset, l_var->type->num_bytes);
+            asm_emit_mov_reg_to_stack(REG_RAX, l_var->offset, l_var->type_info->num_bytes);
         }
     }
-    else if (left->type == NODE_ARRAY_SUBSCRIPT) {
+    else if (left->node_type == NODE_ARRAY_SUBSCRIPT) {
         gen_push_reg(REG_RAX);
 
         // Get the array data pointer in R10 and the index in R11.
@@ -179,9 +180,9 @@ static void gen_binary_op(ast_node_t *node) {
     gen_node(node->binary_op.right);
     gen_pop_reg(REG_R10);
 
-    switch (node->token.type) {
+    switch (node->token.tok_type) {
     case TOKEN_PLUS:
-        asm_emit_arithmetic(REG_RAX, REG_R10, node->token.type);
+        asm_emit_arithmetic(REG_RAX, REG_R10, node->token.tok_type);
         break;
     default:
         ABORT("Unknown binary op.");
@@ -191,10 +192,10 @@ static void gen_binary_op(ast_node_t *node) {
 // This function is only used to read from an identifier.
 static void gen_identifier(ast_node_t *node) {
     sframe_item_t *var = sframe_get_variable(&node->token.text);
-    if (var->type->element_type)
-        asm_emit_lea(REG_RAX, REG_RBP, -(i64)var->offset - var->type->num_bytes);
+    if (var->type_info->element_type)
+        asm_emit_lea(REG_RAX, REG_RBP, -(i64)var->offset - var->type_info->num_bytes);
     else
-        asm_emit_mov_stack_to_reg(REG_RAX, var->offset, var->type->num_bytes);
+        asm_emit_mov_stack_to_reg(REG_RAX, var->offset, var->type_info->num_bytes);
 }
 
 static void gen_compare(ast_node_t *node) {
@@ -217,9 +218,9 @@ static void gen_string_literal(ast_node_t *node) {
 }
 
 static void gen_function_call(ast_node_t *node) {
-    ASSERT(node->type == NODE_FUNCTION_CALL);
+    ASSERT(node->node_type == NODE_FUNCTION_CALL);
 
-    switch (node->func_call.callee->type) {
+    switch (node->func_call.callee->node_type) {
     case NODE_IDENTIFIER: {
         unsigned num_args = node->func_call.parameters.num_items;
         ASSERT(num_args <= 4);
@@ -281,10 +282,10 @@ static void gen_while_loop(ast_node_t *node) {
 // Gets the array data pointer in R10 and the index in R11.
 static type_info_t const *gen_get_array_subscript_addr(ast_node_t *node) {
     ast_node_t *target = node->array_subscript.target;
-    ASSERT(target->type == NODE_IDENTIFIER);
+    ASSERT(target->node_type == NODE_IDENTIFIER);
     sframe_item_t *var = sframe_get_variable(&target->token.text);
-    ASSERT(var->type->element_type);
-    unsigned array_end_offset = var->offset + var->type->num_bytes;
+    ASSERT(var->type_info->element_type);
+    unsigned array_end_offset = var->offset + var->type_info->num_bytes;
 
     gen_node(node->array_subscript.index_expr);
     asm_emit_mov_reg_reg(REG_R11, REG_RAX);
@@ -298,7 +299,7 @@ static type_info_t const *gen_get_array_subscript_addr(ast_node_t *node) {
 
     asm_emit_mov_stack_to_reg(REG_R10, array_end_offset - sizeof(void *), sizeof(void *));
 
-    return var->type->element_type;
+    return var->type_info->element_type;
 }
 
 static void gen_array_subscript_read(ast_node_t *node) {
@@ -318,7 +319,7 @@ static void gen_array_subscript_read(ast_node_t *node) {
 }
 
 static void gen_node(ast_node_t *node) {
-    switch (node->type) {
+    switch (node->node_type) {
     case NODE_NUMBER:
         asm_emit_mov_imm_64(REG_RAX, node->number.int_value);
         break;
