@@ -4,6 +4,7 @@ set -e
 
 srcs="
     assembler.c
+    check_program.c
     code_gen.c
     darray.c
     hash_table.c

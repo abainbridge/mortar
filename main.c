@@ -1,5 +1,6 @@
 // This project's headers
 #include "assembler.h"
+#include "check_program.h"
 #include "code_gen.h"
 #include "parser.h"
 #include "runner.h"
@@ -15,6 +16,7 @@ enum { RV_ANY = 519015369 };
 typedef enum {
     NONE,
     PARSE,
+    PROG_CHECK,
     OUT_OF_BOUNDS,
     RETURN_VAL
 } fail_type_t;
@@ -55,6 +57,11 @@ static void run_test(char const *source_code, fail_type_t expected_failure,
     printf("\n### Abstract Syntax Tree\n");
     parser_print_ast_node(ast, 0);
 
+    if (!check_types(ast)) {
+        failure = PROG_CHECK;
+        goto end;
+    }
+
     code_gen(ast);
 
     printf("\n### Output\n");
@@ -93,6 +100,9 @@ end:
 }
 
 int main() {
+//     run_test("{ string a = 1; }", PROG_CHECK, RV_ANY);
+//     return 0;
+
     // Simple blocks
     run_test("{", PARSE, RV_ANY);
     run_test("}", PARSE, RV_ANY);
@@ -156,6 +166,8 @@ int main() {
 
     // Semantic analysis tests
     run_test("{ a = 1; }", PARSE, RV_ANY);
+    run_test("{ 1 + \"hello\"; }", PROG_CHECK, RV_ANY);
+    run_test("{ string a = 1; }", PROG_CHECK, RV_ANY);
 
     // System tests
     run_test(
