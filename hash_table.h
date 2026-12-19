@@ -11,7 +11,6 @@ typedef struct {
 typedef struct hashtab_t {
     hashtab_entry_t *entries; // Array of entries (the actual hash table)
     unsigned capacity;        // Size of the entries array. Is always a power of 2.
-    unsigned mask;            // capacity - 1
     unsigned count;           // Number of occupied slots
 } hashtab_t;
 
