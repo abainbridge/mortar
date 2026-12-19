@@ -53,9 +53,9 @@ static void *report_error(char const *msg, Token const *bad_token) {
     }
 
     fwrite(msg, strlen(msg), 1, stdout);
-        printf("'%.*s'. line=%d column=%d\n",
-            (int)bad_token->text.len, bad_token->text.data,
-            bad_token->line, bad_token->column);
+    printf("'%.*s'. line=%d column=%d\n",
+        (int)bad_token->text.len, bad_token->text.data,
+        bad_token->line, bad_token->column);
 
     char const *start_of_line = bad_token->text.data - bad_token->column + 1;
     char const *end_of_line = strchr(bad_token->text.data, '\n');
