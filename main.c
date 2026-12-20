@@ -100,8 +100,9 @@ end:
 }
 
 int main() {
-//     run_test("{ string a = 1; }", PROG_CHECK, RV_ANY);
-//     return 0;
+    // ******
+    // Parser
+    // ******
 
     // Simple blocks
     run_test("{", PARSE, RV_ANY);
@@ -148,6 +149,7 @@ int main() {
     run_test("{ while (0) ; }", NONE, RV_ANY);
 
     // Function calls
+    run_test("{ u8[] a; a.123(\"hello\"); }", PARSE, RV_ANY);
     run_test("{ printf(\"%d\\n%c%s\", 123, 72, \"ello\"); }", NONE, RV_ANY);
 
     // Arrays
@@ -164,11 +166,18 @@ int main() {
     run_test("{ string s = \"Hello\"; s[0] = 80; s[2] = 90; s[1]; }", NONE, 'e');
     run_test("{ string s = \"Hello\"; s = \"World\"; printf(s); s[1]; }", NONE, 'o');
 
-    // Semantic analysis tests
+
+    // *****************
+    // Semantic analysis
+    // *****************
+
     run_test("{ a = 1; }", PARSE, RV_ANY);
     run_test("{ 1 + \"hello\"; }", PROG_CHECK, RV_ANY);
     run_test("{ string a = 1; }", PROG_CHECK, RV_ANY);
-
+    run_test("{ printff(\"a\"); }", PROG_CHECK, RV_ANY);
+    run_test("{ printf(); }", PROG_CHECK, RV_ANY);
+//     run_test("{ u8[] a; a.foo(\"hello\"); }", PROG_CHECK, RV_ANY);
+//     return 0;
     // System tests
     run_test(
          "{\n"

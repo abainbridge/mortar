@@ -101,7 +101,7 @@ static ast_node_t *parse_func_call(ast_node_t *callee) {
     if (callee->node_type != NODE_IDENTIFIER && callee->node_type != NODE_MEMBER_EXPR)
         ABORT("Bad callee type");
 
-    rv = create_ast_node(NODE_FUNCTION_CALL, &current_token);
+    rv = create_ast_node(NODE_FUNCTION_CALL, &callee->token);
     rv->func_call.callee = callee;
 
     while (current_token.tok_type != TOKEN_RPAREN) {

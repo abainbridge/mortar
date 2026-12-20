@@ -57,7 +57,7 @@ typedef struct _ast_node_t {
         } block;
 
         struct {
-            struct _ast_node_t *callee;
+            struct _ast_node_t *callee; // Either an identifier or a member expression.
             ast_darray_t parameters; // Array stores pointers to ast_node_ts
         } func_call;
 

@@ -10,6 +10,7 @@ type_info_t g_type_integer_literal = { sizeof(u64) };
 type_info_t g_string_literal_type;
 type_info_t g_type_void;
 static hashtab_t g_types;
+static hashtab_t g_func_types;
 
 
 type_info_t types_array_of(type_info_t const *element_type) {
@@ -19,6 +20,9 @@ type_info_t types_array_of(type_info_t const *element_type) {
 
 
 void types_init(void) {
+    if (g_types.count != 0) return;
+
+    // Variable / expression types
     static type_info_t u8_info = { sizeof(u8) };
     g_string_literal_type = types_array_of(&u8_info);
 
@@ -38,14 +42,27 @@ void types_init(void) {
     string = types_array_of(&u8);
     sv = strview_create_from_cstr("string");
     hashtab_put(&g_types, &sv, &string);
+
+    // Functions
+    g_func_types = hashtab_create();
+
+    sv = strview_create_from_cstr("printf");
+    type_info_func_t *fi = malloc(sizeof(type_info_func_t));
+    fi->params[0] = &g_string_literal_type;
+    fi->num_params = 1;
+    fi->is_var_args = 1;
+    hashtab_put(&g_func_types, &sv, fi);
 }
 
 void types_free(void) {
-    hashtab_destroy(&g_types);
 }
 
 type_info_t *types_get_obj_type(strview_t *type_name) {
     return hashtab_get(&g_types, type_name);
+}
+
+type_info_func_t *types_get_func_type(strview_t *func_name) {
+    return hashtab_get(&g_func_types, func_name);
 }
 
 int types_are_compatible(type_info_t const *left, type_info_t const *right) {

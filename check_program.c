@@ -5,10 +5,16 @@
 #include "parser.h"
 #include "stack_frame.h"
 
+#include <stdarg.h>
 
-static void *report_error(char const *msg, ast_node_t const *bad_node) {
+
+static void *report_error(char const *msg, ast_node_t const *bad_node, ...) {
     Token const *bad_token = &bad_node->token;
-    fwrite(msg, strlen(msg), 1, stdout);
+
+    va_list args;
+    va_start(args, bad_node);
+    vprintf(msg, args);
+    va_end(args);
     printf("'%.*s'. line=%d column=%d\n",
         (int)bad_token->text.len, bad_token->text.data,
         bad_token->line, bad_token->column);
@@ -71,17 +77,39 @@ type_info_t const *check_types(ast_node_t *node) {
             return &g_type_void;
         }
     case NODE_FUNCTION_CALL:
+        if (node->func_call.callee->node_type == NODE_IDENTIFIER) {
+            type_info_func_t *tif = types_get_func_type(&node->token.text);
+            if (!tif)
+                return report_error("Unknown function ", node);
+            ast_darray_t *params = &node->func_call.parameters;
+            if (tif->is_var_args) {
+                if (params->num_items < 1) {
+                    return report_error("Expected format string as first arg for call of ", node);
+                }
+            }
+            else {
+                if (params->num_items != tif->num_params) {
+                    return report_error("Expected %d args, found %d. Param was ",
+                        params->data[params->num_items-1],
+                        tif->num_params, params->num_items);
+                }
+                for (unsigned i = 0; i < params->num_items; i++) {
+                    type_info_t const *param_type = check_types(params->data[i]);
+                    if (!param_type) return NULL;
+                    if (!types_are_compatible(param_type, tif->params[i])) {
+                        return report_error("Func call parameter type mismatch. ",
+                            params->data[i]);
+                    }
+                }
+            }
+        }
         return &g_type_void;
-        ASSERT(node->func_call.callee->node_type == NODE_IDENTIFIER); // Parser guarantees this
-//         for (unsigned i = 0; i < node->func_call.parameters.num_items; i++)
-//             free_ast(node->func_call.parameters.data[i]);
-//         ast_darray_free(&node->func_call.parameters);
     case NODE_VARIABLE_DECLARATION:
         if (node->var_decl.assignment) {
             right_type = check_types(node->var_decl.assignment);
             if (!right_type) return NULL;
             if (!types_are_compatible(&node->var_decl.type_info, right_type))
-                return report_error("Incompatible initialization type", node);
+                return report_error("Incompatible initialization type ", node);
         }
         return &g_type_void;
     case NODE_WHILE:
