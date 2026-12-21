@@ -176,9 +176,15 @@ int main() {
     run_test("{ string a = 1; }", PROG_CHECK, RV_ANY);
     run_test("{ printff(\"a\"); }", PROG_CHECK, RV_ANY);
     run_test("{ printf(); }", PROG_CHECK, RV_ANY);
-//     run_test("{ u8[] a; a.foo(\"hello\"); }", PROG_CHECK, RV_ANY);
-//     return 0;
+    run_test("{ u8[] a; a.append(6, 1); }", PROG_CHECK, RV_ANY);
+    run_test("{ u8[] a; a.append(); }", PROG_CHECK, RV_ANY);
+    run_test("{ u8[] a; a.foo(\"hello\"); }", PROG_CHECK, RV_ANY);
+
+
+    // *****************
     // System tests
+    // *****************
+
     run_test(
          "{\n"
          "   u64 a = 1; u64 b = 1; u64 c;\n"

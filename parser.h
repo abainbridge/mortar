@@ -77,7 +77,9 @@ typedef struct _ast_node_t {
         } array_subscript;
 
         struct {
-            struct _ast_node_t *target;
+            struct _ast_node_t *target; // Object whose member we're referring to.
+            // Method name is in token.
+            string_t fullname; // ie "object.method". Is populated at semantic analysis time.
         } member_expr;
     };
 

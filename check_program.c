@@ -32,6 +32,34 @@ static void *report_error(char const *msg, ast_node_t const *bad_node, ...) {
     return NULL;
 }
 
+static type_info_t const *check_function(strview_t const *name, ast_node_t *node) {
+    type_info_func_t *tif = types_get_func_type(name);
+    if (!tif)
+        return report_error("Unknown function ", node);
+    ast_darray_t *params = &node->func_call.parameters;
+    if (tif->is_var_args) {
+        if (params->num_items < 1) {
+            return report_error("Expected format string as first arg for call of ", node);
+        }
+    }
+    else {
+        if (params->num_items != tif->num_params) {
+            return report_error("Expected %d args, found %d. ",
+                node, tif->num_params, params->num_items);
+        }
+        for (unsigned i = 0; i < params->num_items; i++) {
+            type_info_t const *param_type = check_types(params->data[i]);
+            ASSERT(param_type);
+//             if (!types_are_compatible(param_type, tif->params[i])) {
+//                 return report_error("Func call parameter type mismatch. ",
+//                     params->data[i]);
+//             }
+        }
+    }
+
+    return tif->return_type;
+}
+
 type_info_t const *check_types(ast_node_t *node) {
     type_info_t const *left_type, *right_type;
 
@@ -77,33 +105,17 @@ type_info_t const *check_types(ast_node_t *node) {
             return &g_type_void;
         }
     case NODE_FUNCTION_CALL:
-        if (node->func_call.callee->node_type == NODE_IDENTIFIER) {
-            type_info_func_t *tif = types_get_func_type(&node->token.text);
-            if (!tif)
-                return report_error("Unknown function ", node);
-            ast_darray_t *params = &node->func_call.parameters;
-            if (tif->is_var_args) {
-                if (params->num_items < 1) {
-                    return report_error("Expected format string as first arg for call of ", node);
-                }
-            }
-            else {
-                if (params->num_items != tif->num_params) {
-                    return report_error("Expected %d args, found %d. Param was ",
-                        params->data[params->num_items-1],
-                        tif->num_params, params->num_items);
-                }
-                for (unsigned i = 0; i < params->num_items; i++) {
-                    type_info_t const *param_type = check_types(params->data[i]);
-                    if (!param_type) return NULL;
-                    if (!types_are_compatible(param_type, tif->params[i])) {
-                        return report_error("Func call parameter type mismatch. ",
-                            params->data[i]);
-                    }
-                }
-            }
+        strview_t *func_name = &node->token.text;
+        ast_node_t *callee = node->func_call.callee;
+        if (callee->node_type != NODE_IDENTIFIER) {
+            ASSERT(callee->node_type == NODE_MEMBER_EXPR);
+            left_type = check_types(callee->member_expr.target);
+            string_set(&callee->member_expr.fullname, "string", 6);
+            string_append_multiple(&callee->member_expr.fullname, ".", 1);
+            string_append_multiple(&callee->member_expr.fullname, node->token.text.data, node->token.text.len);
+            func_name = (strview_t *)&callee->member_expr.fullname;
         }
-        return &g_type_void;
+        return check_function(func_name, node);
     case NODE_VARIABLE_DECLARATION:
         if (node->var_decl.assignment) {
             right_type = check_types(node->var_decl.assignment);
