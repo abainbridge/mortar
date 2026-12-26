@@ -135,6 +135,8 @@ type_info_t const *check_types(ast_node_t *node) {
         }
         return &g_type_void;
     case NODE_WHILE:
+        if (!check_types(node->while_loop.condition_expr)) return NULL;
+        return check_types(node->while_loop.block);
     case NODE_EMPTY:
         return &g_type_void;
     case NODE_ARRAY_SUBSCRIPT:

@@ -181,6 +181,7 @@ int main() {
     run_test("{ u8[] a; a.append(); }", PROG_CHECK, RV_ANY);
     run_test("{ u8[] a; a.foo(\"hello\"); }", PROG_CHECK, RV_ANY);
     run_test("{ missing().append(); }", PROG_CHECK, RV_ANY);
+    run_test("{ while(1) { foo(123); } }", PROG_CHECK, RV_ANY);
 
 
     // *****************
