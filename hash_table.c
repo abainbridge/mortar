@@ -63,19 +63,10 @@ void hashtab_put(hashtab_t* ht, strview_t const *key, void *value) {
         resize_table(ht);
 
     unsigned idx = get_idx(ht, key);
-
-    // Case 1: Key already exists (Update)
-    if (ht->entries[idx].key.len != 0) {
-        // Free the old value if needed (application-specific).
-        // Here, we just replace the value. The key remains.
-        ht->entries[idx].value = value;
-    }
-    // Case 2: New key (Insert)
-    else {
-        ht->entries[idx].key = *key;
-        ht->entries[idx].value = value;
-        ht->count++;
-    }
+    ASSERT(ht->entries[idx].key.len == 0); // Assert if key found.
+    ht->entries[idx].key = *key;
+    ht->entries[idx].value = value;
+    ht->count++;
 }
 
 void *hashtab_get(hashtab_t const *ht, strview_t const *key) {
