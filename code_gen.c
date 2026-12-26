@@ -73,12 +73,12 @@ static void gen_function_call_member_expr(ast_node_t *fc) {
     ASSERT(me->member_expr.target->node_type == NODE_IDENTIFIER);
     strview_t target_name = me->member_expr.target->token.text;
     sframe_item_t *target = sframe_get_variable(&target_name);
-    type_info_t const *element_type = target->type_info->element_type;
-    ASSERT(element_type);
+    type_info_t const *array_element_type = target->type_info->array_element_type;
+    ASSERT(array_element_type);
 
     if (strview_cmp_cstr(&me->token.text, "append")) {
         ASSERT(fc->func_call.parameters.num_items == 1);
-        // Call darray_append(darray_struct, fc->parameters[0], element_type->num_bytes)
+        // Call darray_append(darray_struct, fc->parameters[0], array_element_type->num_bytes)
         // darray_struct goes in param reg 0
         // result of parameter eval needs to be copied to the stack, then we
         //   pass its address in param reg 1
@@ -91,13 +91,13 @@ static void gen_function_call_member_expr(ast_node_t *fc) {
         // Eval the param expression
         gen_node(fc->func_call.parameters.data[0]);
 
-        if (!element_type->element_type) {
+        if (!array_element_type->array_element_type) {
             // Put the param on the stack and get its address in param reg 1
             gen_push_reg(REG_RAX);
             asm_emit_mov_reg_reg(g_assembler.param_regs[1], REG_RSP);
 
             // Put size of item in param reg 2.
-            asm_emit_mov_imm_64(g_assembler.param_regs[2], element_type->num_bytes);
+            asm_emit_mov_imm_64(g_assembler.param_regs[2], array_element_type->num_bytes);
 
             gen_func_call_helper((u64)darray_append);
 
@@ -111,7 +111,7 @@ static void gen_function_call_member_expr(ast_node_t *fc) {
             asm_emit_mov_reg_reg(g_assembler.param_regs[1], REG_RAX);
 
             // Put size of item in param reg 2.
-            asm_emit_mov_imm_64(g_assembler.param_regs[2], element_type->num_bytes);
+            asm_emit_mov_imm_64(g_assembler.param_regs[2], array_element_type->num_bytes);
 
             gen_func_call_helper((u64)darray_append);
         }
@@ -134,7 +134,7 @@ static void gen_assignment(ast_node_t *node) {
         // Get address of LHS.
         sframe_item_t *l_var = sframe_get_variable(&left->token.text);
 
-        if (l_var->type_info->element_type) {
+        if (l_var->type_info->array_element_type) {
             // Emit code to call darray_set().
 
             // param 0: darray_t *arr
@@ -149,7 +149,7 @@ static void gen_assignment(ast_node_t *node) {
             asm_emit_mov_imm_64(g_assembler.param_regs[2], 5);
 
             // Param 3: unsigned item_num_bytes
-            asm_emit_mov_imm_64(g_assembler.param_regs[3], l_var->type_info->element_type->num_bytes);
+            asm_emit_mov_imm_64(g_assembler.param_regs[3], l_var->type_info->array_element_type->num_bytes);
 
             gen_func_call_helper((u64)darray_set);
         }
@@ -162,12 +162,12 @@ static void gen_assignment(ast_node_t *node) {
         gen_push_reg(REG_RAX);
 
         // Get the array data pointer in R10 and the index in R11.
-        type_info_t const *element_type = gen_get_array_subscript_addr(left);
+        type_info_t const *array_element_type = gen_get_array_subscript_addr(left);
 
         gen_pop_reg(REG_RAX);
 
         // Store rax in the array item.
-        asm_emit_indexed_store(REG_RAX, REG_R10, REG_R11, element_type->num_bytes);
+        asm_emit_indexed_store(REG_RAX, REG_R10, REG_R11, array_element_type->num_bytes);
     }
     else {
         ABORT("LHS of assignment must be either an identifier or an array subscript.");
@@ -192,7 +192,7 @@ static void gen_binary_op(ast_node_t *node) {
 // This function is only used to read from an identifier.
 static void gen_identifier(ast_node_t *node) {
     sframe_item_t *var = sframe_get_variable(&node->token.text);
-    if (var->type_info->element_type)
+    if (var->type_info->array_element_type)
         asm_emit_lea(REG_RAX, REG_RBP, -(i64)var->offset - var->type_info->num_bytes);
     else
         asm_emit_mov_stack_to_reg(REG_RAX, var->offset, var->type_info->num_bytes);
@@ -248,13 +248,13 @@ static void gen_function_call(ast_node_t *node) {
 }
 
 static void gen_variable_declaration(ast_node_t *node) {
-    unsigned num_bytes = node->var_decl.type_info.num_bytes;
+    unsigned num_bytes = node->var_decl.type_info->num_bytes;
     unsigned alignment = 1;
-    if (node->var_decl.type_info.element_type)
+    if (node->var_decl.type_info->array_element_type)
         alignment = sizeof(void *);
 // TODO: Store sframe_item_t in the node instead of type_info, then we can avoid this lookup.
     sframe_item_t *var = sframe_get_variable(&node->token.text);
-    if (!node->var_decl.assignment || node->var_decl.type_info.element_type)
+    if (!node->var_decl.assignment || node->var_decl.type_info->array_element_type)
         asm_emit_zero_stack_range(var->offset, num_bytes);
     if (node->var_decl.assignment) {
         gen_node(node->var_decl.assignment);
@@ -284,7 +284,7 @@ static type_info_t const *gen_get_array_subscript_addr(ast_node_t *node) {
     ast_node_t *target = node->array_subscript.target;
     ASSERT(target->node_type == NODE_IDENTIFIER);
     sframe_item_t *var = sframe_get_variable(&target->token.text);
-    ASSERT(var->type_info->element_type);
+    ASSERT(var->type_info->array_element_type);
     unsigned array_end_offset = var->offset + var->type_info->num_bytes;
 
     gen_node(node->array_subscript.index_expr);
@@ -299,22 +299,22 @@ static type_info_t const *gen_get_array_subscript_addr(ast_node_t *node) {
 
     asm_emit_mov_stack_to_reg(REG_R10, array_end_offset - sizeof(void *), sizeof(void *));
 
-    return var->type_info->element_type;
+    return var->type_info->array_element_type;
 }
 
 static void gen_array_subscript_read(ast_node_t *node) {
-    type_info_t const *element_type = gen_get_array_subscript_addr(node);
-    if (element_type->element_type) {
+    type_info_t const *array_element_type = gen_get_array_subscript_addr(node);
+    if (array_element_type->array_element_type) {
         // The element we're reading is itself an array. We always handle the
         // reading of an array object by returning a pointer to that array.
-        // The value of that pointer is R10 + R11 * element_type->num_bytes.
-        ASSERT(element_type->num_bytes == sizeof(darray_t));
-        asm_emit_mov_imm_64(REG_RAX, element_type->num_bytes);
+        // The value of that pointer is R10 + R11 * array_element_type->num_bytes.
+        ASSERT(array_element_type->num_bytes == sizeof(darray_t));
+        asm_emit_mov_imm_64(REG_RAX, array_element_type->num_bytes);
         asm_emit_arithmetic(REG_RAX, REG_R11, TOKEN_MULTIPLY);
         asm_emit_arithmetic(REG_RAX, REG_R10, TOKEN_PLUS);
     }
     else {
-        asm_emit_indexed_load(REG_RAX, REG_R10, REG_R11, element_type->num_bytes);
+        asm_emit_indexed_load(REG_RAX, REG_R10, REG_R11, array_element_type->num_bytes);
     }
 }
 

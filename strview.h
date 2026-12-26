@@ -3,7 +3,7 @@
 #pragma once
 
 
-#include <stdbool.h>
+#include "common.h"
 #include <string.h>
 
 
@@ -22,24 +22,12 @@ typedef struct _strview_t {
 #define SV_FMT "%.*s"
 #define SV_ARG(sv) (int)(sv).len, (sv).data
 
-
-#ifdef _MSC_VER
-#define INLINE static __inline
-#else
-#define INLINE static inline
-#endif
+// Create a streview_t from a string literal.
+#define SV(s) ((strview_t){ (s), (unsigned)(sizeof(s "") - 1) })
 
 
 INLINE strview_t strview_create(char const *data, size_t len) {
     return (strview_t){ data, len };
-}
-
-INLINE strview_t strview_create_from_cstr(char const *data) {
-    return (strview_t){ data, strlen(data) };
-}
-
-INLINE strview_t strview_empty(void) {
-    return (strview_t){ "", 0 };
 }
 
 INLINE bool strview_cmp(strview_t const *a, strview_t const *b) {

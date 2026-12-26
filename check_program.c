@@ -32,10 +32,30 @@ static void *report_error(char const *msg, ast_node_t const *bad_node, ...) {
     return NULL;
 }
 
-static type_info_t const *check_function(strview_t const *name, ast_node_t *node) {
-    type_info_func_t *tif = types_get_func_type(name);
-    if (!tif)
-        return report_error("Unknown function ", node);
+static type_info_t const *check_function(ast_node_t *node) {
+    strview_t *func_name = &node->token.text;
+    ast_node_t *callee = node->func_call.callee;
+    type_info_t const *left_type;
+    if (callee->node_type != NODE_IDENTIFIER) {
+        ASSERT(callee->node_type == NODE_MEMBER_EXPR);
+        left_type = check_types(callee->member_expr.target);
+        if (!left_type) return NULL;
+        string_set(&callee->member_expr.fullname, left_type->name->data, left_type->name->len);
+        string_append_multiple(&callee->member_expr.fullname, ".", 1);
+        string_append_multiple(&callee->member_expr.fullname, node->token.text.data, node->token.text.len);
+        func_name = (strview_t *)&callee->member_expr.fullname;
+    }
+
+    type_info_func_t *tif = types_get_func_type(func_name);
+    if (!tif) {
+        if (callee->node_type == NODE_IDENTIFIER) {
+            return report_error("Unknown function ", node);
+        }
+        else {
+            return report_error("Unknown method of type " SV_FMT ", ", node,
+                SV_ARG(*(left_type->name)));
+        }
+    }
     ast_darray_t *params = &node->func_call.parameters;
     if (tif->is_var_args) {
         if (params->num_items < 1) {
@@ -50,10 +70,10 @@ static type_info_t const *check_function(strview_t const *name, ast_node_t *node
         for (unsigned i = 0; i < params->num_items; i++) {
             type_info_t const *param_type = check_types(params->data[i]);
             ASSERT(param_type);
-//             if (!types_are_compatible(param_type, tif->params[i])) {
-//                 return report_error("Func call parameter type mismatch. ",
-//                     params->data[i]);
-//             }
+            if (!types_are_compatible(param_type, tif->params[i])) {
+                return report_error("Func call parameter type mismatch. ",
+                    params->data[i]);
+            }
         }
     }
 
@@ -69,7 +89,7 @@ type_info_t const *check_types(ast_node_t *node) {
     case NODE_IDENTIFIER:
         return sframe_get_variable(&node->token.text)->type_info;
     case NODE_STRING_LITERAL:
-        return &g_string_literal_type;
+        return &g_type_string_literal;
     case NODE_ASSIGNMENT:
         left_type = check_types(node->assignment.left);
         right_type = check_types(node->assignment.right);
@@ -93,7 +113,7 @@ type_info_t const *check_types(ast_node_t *node) {
         return left_type;
     case NODE_UNARY_OP:
         right_type = check_types(node->unary_op.operand);
-        if (right_type->num_bytes > sizeof(u64) || right_type->element_type)
+        if (right_type->num_bytes > sizeof(u64) || right_type->array_element_type)
             return report_error("Incompatible type for unary operator ", node);
         return right_type;
     case NODE_BLOCK: {
@@ -105,22 +125,12 @@ type_info_t const *check_types(ast_node_t *node) {
             return &g_type_void;
         }
     case NODE_FUNCTION_CALL:
-        strview_t *func_name = &node->token.text;
-        ast_node_t *callee = node->func_call.callee;
-        if (callee->node_type != NODE_IDENTIFIER) {
-            ASSERT(callee->node_type == NODE_MEMBER_EXPR);
-            left_type = check_types(callee->member_expr.target);
-            string_set(&callee->member_expr.fullname, "string", 6);
-            string_append_multiple(&callee->member_expr.fullname, ".", 1);
-            string_append_multiple(&callee->member_expr.fullname, node->token.text.data, node->token.text.len);
-            func_name = (strview_t *)&callee->member_expr.fullname;
-        }
-        return check_function(func_name, node);
+        return check_function(node);
     case NODE_VARIABLE_DECLARATION:
         if (node->var_decl.assignment) {
             right_type = check_types(node->var_decl.assignment);
             if (!right_type) return NULL;
-            if (!types_are_compatible(&node->var_decl.type_info, right_type))
+            if (!types_are_compatible(node->var_decl.type_info, right_type))
                 return report_error("Incompatible initialization type ", node);
         }
         return &g_type_void;
@@ -129,12 +139,12 @@ type_info_t const *check_types(ast_node_t *node) {
         return &g_type_void;
     case NODE_ARRAY_SUBSCRIPT:
         left_type = check_types(node->array_subscript.target);
-        if (!left_type->element_type)
+        if (!left_type->array_element_type)
             return report_error("Attempting to get array item of something that isn't an array ", node);
         right_type = check_types(node->array_subscript.index_expr);
-        if (right_type->element_type || right_type->num_bytes > sizeof(u64))
+        if (right_type->array_element_type || right_type->num_bytes > sizeof(u64))
             return report_error("Non-integer array index ", node);
-        return left_type->element_type;
+        return left_type->array_element_type;
     case NODE_MEMBER_EXPR:
         return &g_type_void;
     default:
@@ -142,4 +152,3 @@ type_info_t const *check_types(ast_node_t *node) {
         ASSERT(0);
     }
 }
-

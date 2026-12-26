@@ -54,7 +54,7 @@ void tokenizer_init(char const *source_code) {
     input_code = source_code;
     c = source_code;
     current_token.tok_type = TOKEN_EOF; // Or some initial invalid state
-    current_token.text = strview_empty();
+    current_token.text = SV("");
     prev_token = current_token;
     line = 1;
     column = 1;
@@ -88,7 +88,7 @@ bool tokenizer_next_token(void) {
     prev_token = current_token;
     skip_whitespace();
 
-    current_token.text = strview_empty();
+    current_token.text = SV("");
     current_token.line = line;
     current_token.column = column;
 

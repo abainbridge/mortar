@@ -13,7 +13,7 @@ static hashtab_t g_func_addrs;
 static void init_func_addrs(void) {
     g_func_addrs = hashtab_create();
     strview_t sv;
-    sv = strview_create_from_cstr("printf"); hashtab_put(&g_func_addrs, &sv, msl_printf);
+    hashtab_put(&g_func_addrs, &SV("printf"), msl_printf);
 };
 
 u64 msl_get_func_addr(strview_t const *mortar_name) {

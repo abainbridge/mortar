@@ -62,7 +62,7 @@ typedef struct _ast_node_t {
         } func_call;
 
         struct {
-            type_info_t type_info;
+            type_info_t const *type_info; // Owned by types module.
             struct _ast_node_t *assignment; // NULL if no assignment
         } var_decl;
 

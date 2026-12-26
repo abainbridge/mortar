@@ -6,69 +6,87 @@
 #include "hash_table.h"
 
 
-type_info_t g_type_integer_literal = { sizeof(u64) };
-type_info_t g_string_literal_type;
-type_info_t g_type_void;
-type_info_t g_type_u8 = { sizeof(u8) };
+type_info_t g_type_integer_literal = { &SV("integer literal"), TY_INT, TYF_IMMUTABLE, 8, 8 };
+type_info_t g_type_string_literal = { &SV("string literal"), TY_STRING, TYF_IMMUTABLE, sizeof(size_t), sizeof(darray_t) };
+type_info_t g_type_string = { &SV("string"), TY_STRING, 0, sizeof(size_t), sizeof(darray_t), .array_element_type=&g_type_u8 };
+type_info_t g_type_void = { &SV("void"), TY_VOID };
+type_info_t g_type_u8 = { &SV("u8"), TY_INT, 0, 1, 1 };
+type_info_t g_type_u64 = { &SV("u64"), TY_INT, 0, 8, 8 };
+type_info_t g_type_string_array = { &SV("string[]"), TY_ARRAY, 0, sizeof(size_t), sizeof(darray_t), .array_element_type=&g_type_string };
+type_info_t g_type_u8_array = { &SV("u8[]"), TY_ARRAY, 0, sizeof(size_t), sizeof(darray_t), .array_element_type=&g_type_u8 };
+type_info_t g_type_u64_array = { &SV("u64[]"), TY_ARRAY, 0, sizeof(size_t), sizeof(darray_t), .array_element_type=&g_type_u64 };
+
 static hashtab_t g_types;
+static hashtab_t g_array_types;
 static hashtab_t g_func_types;
 
 
-type_info_t types_array_of(type_info_t const *element_type) {
-    type_info_t array_type = { sizeof(darray_t), element_type };
-    return array_type;
-}
-
-
 void types_init(void) {
+    // Until we have user definable types, we don't need to redo the type
+    // tables for each new program.
     if (g_types.count != 0) return;
 
     // Variable / expression types
-    g_string_literal_type = types_array_of(&g_type_u8);
-
     g_types = hashtab_create();
+    g_array_types = hashtab_create();
 
-    static strview_t sv;
+    hashtab_put(&g_types, g_type_u8.name, &g_type_u8);
+    hashtab_put(&g_types, g_type_u64.name, &g_type_u64);
+    hashtab_put(&g_types, g_type_string.name, &g_type_string);
 
-    static type_info_t u8 = { 1, NULL };
-    sv = strview_create_from_cstr("u8");
-    hashtab_put(&g_types, &sv, &u8);
-
-    static type_info_t u64 = { 8, NULL };
-    sv = strview_create_from_cstr("u64");
-    hashtab_put(&g_types, &sv, &u64);
-
-    static type_info_t string;
-    string = types_array_of(&u8);
-    sv = strview_create_from_cstr("string");
-    hashtab_put(&g_types, &sv, &string);
+    hashtab_put(&g_array_types, &SV("u8"), &g_type_u8_array);
+    hashtab_put(&g_array_types, &SV("u64"), &g_type_u64_array);
+    hashtab_put(&g_array_types, &SV("string"), &g_type_string_array);
 
     // Functions
     g_func_types = hashtab_create();
     type_info_func_t *fi;
 
-    sv = strview_create_from_cstr("printf");
     fi = malloc(sizeof(type_info_func_t));
-    fi->params[0] = &g_string_literal_type;
+    fi->params[0] = &g_type_string_literal;
     fi->num_params = 1;
     fi->return_type = &g_type_u8;
     fi->is_var_args = 1;
-    hashtab_put(&g_func_types, &sv, fi);
+    hashtab_put(&g_func_types, &SV("printf"), fi);
 
-    sv = strview_create_from_cstr("string.append");
     fi = malloc(sizeof(type_info_func_t));
-    fi->params[0] = &g_string_literal_type;
+    fi->params[0] = &g_type_u8;
     fi->num_params = 1;
     fi->return_type = &g_type_void;
     fi->is_var_args = 0;
-    hashtab_put(&g_func_types, &sv, fi);
+    hashtab_put(&g_func_types, &SV("string.append"), fi);
+
+    fi = malloc(sizeof(type_info_func_t));
+    fi->params[0] = &g_type_string;
+    fi->num_params = 1;
+    fi->return_type = &g_type_void;
+    fi->is_var_args = 0;
+    hashtab_put(&g_func_types, &SV("string[].append"), fi);
+
+    fi = malloc(sizeof(type_info_func_t));
+    fi->params[0] = &g_type_u8;
+    fi->num_params = 1;
+    fi->return_type = &g_type_void;
+    fi->is_var_args = 0;
+    hashtab_put(&g_func_types, &SV("u8[].append"), fi);
+
+    fi = malloc(sizeof(type_info_func_t));
+    fi->params[0] = &g_type_u64;
+    fi->num_params = 1;
+    fi->return_type = &g_type_void;
+    fi->is_var_args = 0;
+    hashtab_put(&g_func_types, &SV("u64[].append"), fi);
 }
 
 void types_free(void) {
 }
 
-type_info_t *types_get_obj_type(strview_t const *type_name) {
-    return hashtab_get(&g_types, type_name);
+type_info_t *types_get_obj_type(strview_t const *name) {
+    return hashtab_get(&g_types, name);
+}
+
+type_info_t *types_get_array_type(strview_t const *name) {
+    return hashtab_get(&g_array_types, name);
 }
 
 type_info_func_t *types_get_func_type(strview_t const *func_name) {
@@ -76,8 +94,9 @@ type_info_func_t *types_get_func_type(strview_t const *func_name) {
 }
 
 int types_are_compatible(type_info_t const *left, type_info_t const *right) {
-    if (left->element_type == NULL && right->element_type == NULL) return true;
-    if (left->element_type == NULL || right->element_type == NULL) return false;
-    if (left->num_bytes != right->num_bytes) return false;
-    return types_are_compatible(left->element_type, right->element_type);
+    if (left->kind != right->kind) return false;
+    if (left->kind == TY_ARRAY)
+        return left->array_element_type == right->array_element_type;
+//    if (left->flags & TYF_IMMUTABLE) return false;
+    return true;
 }

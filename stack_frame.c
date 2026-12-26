@@ -25,12 +25,12 @@ void sframe_init(void) {
     g_sframe.current_offset = 0;
 }
 
-unsigned sframe_add_variable(strview_t *name, type_info_t *type_info) {
+unsigned sframe_add_variable(strview_t *name, type_info_t const *type_info) {
     if (g_sframe.num_items >= MAX_SFRAME_ITEMS)
         FATAL_ERROR("Too many items in current stack frame. Limit is %d\n", MAX_SFRAME_ITEMS);
 
     unsigned alignment = 1;
-    if (type_info->element_type)
+    if (type_info->array_element_type)
         alignment = sizeof(void *);
 
     unsigned offset = (g_sframe.current_offset + alignment - 1) & ~(alignment - 1);

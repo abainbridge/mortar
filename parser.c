@@ -334,8 +334,8 @@ static ast_node_t *parse_expression(void) {
 static ast_node_t *parse_variable_declaration(type_info_t const *obj_type) {
     ast_node_t *node = NULL;
 
-    // Get type modifiers, eg array brackets
-    type_info_t declaration_type = *obj_type;
+    // Check for array brackets.
+    type_info_t const *declaration_type = obj_type;
     if (!tokenizer_next_token()) return NULL;
     if (current_token.tok_type == TOKEN_LBRACKET) {
         if (!tokenizer_next_token()) return NULL;
@@ -344,7 +344,7 @@ static ast_node_t *parse_variable_declaration(type_info_t const *obj_type) {
         }
 
         if (!tokenizer_next_token()) return NULL;
-        declaration_type = types_array_of(obj_type);
+        declaration_type = types_get_array_type(obj_type->name);
     }
 
     if (current_token.tok_type != TOKEN_IDENTIFIER)
@@ -357,7 +357,7 @@ static ast_node_t *parse_variable_declaration(type_info_t const *obj_type) {
     node->var_decl.type_info = declaration_type;
 
     // Store the variable and type
-    sframe_add_variable(&node->token.text, &node->var_decl.type_info);
+    sframe_add_variable(&node->token.text, node->var_decl.type_info);
 
     if (!tokenizer_next_token())
         goto error;
@@ -635,16 +635,9 @@ void parser_print_ast_node(ast_node_t *node, int indent_level) {
             parser_print_ast_node(node->func_call.parameters.data[i], indent_level + 2);
         break;
     case NODE_VARIABLE_DECLARATION:
-        if (node->var_decl.type_info.element_type) {
-            printf("VARIABLE DECL: " SV_FMT ", array, item num_bytes=%u\n",
-                SV_ARG(node->token.text),
-                node->var_decl.type_info.element_type->num_bytes);
-        }
-        else {
-            printf("VARIABLE DECL: " SV_FMT ", num_bytes=%u\n",
-                SV_ARG(node->token.text),
-                node->var_decl.type_info.num_bytes);
-        }
+        printf("VARIABLE DECL: " SV_FMT " " SV_FMT "\n",
+            SV_ARG(node->token.text),
+            SV_ARG(*node->var_decl.type_info->name));
         if (node->var_decl.assignment)
             parser_print_ast_node(node->var_decl.assignment, indent_level + 2);
         break;
