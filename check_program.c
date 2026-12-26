@@ -32,6 +32,18 @@ static void *report_error(char const *msg, ast_node_t const *bad_node, ...) {
     return NULL;
 }
 
+// end must actually point 1 after the last char of the fmt string.
+static char const *get_next_fmt_specifier(char const *start, char const *end) {
+    while (1) {
+        char const *c = memchr(start, '%', end - start);
+        if (!c) return NULL;
+        c++;
+        if (c >= end) return NULL;
+        if (*c != '%') return c;
+        c++;
+    }
+}
+
 static type_info_t const *check_function(ast_node_t *node) {
     strview_t *func_name = &node->token.text;
     ast_node_t *callee = node->func_call.callee;
@@ -58,8 +70,33 @@ static type_info_t const *check_function(ast_node_t *node) {
     }
     ast_darray_t *params = &node->func_call.parameters;
     if (tif->is_var_args) {
-        if (params->num_items < 1) {
+        if (params->num_items < 1)
             return report_error("Expected format string as first arg for call of ", node);
+        if (params->data[0]->node_type != NODE_STRING_LITERAL)
+            return report_error("Not a format string as first arg for call of ", node);
+        char const *fmt_parse_point = params->data[0]->token.text.data;
+        char const *end_of_fmt = fmt_parse_point + params->data[0]->token.text.len;
+        for (unsigned i = 1; i < params->num_items; i++) {
+            char const *fmt_specifier = get_next_fmt_specifier(fmt_parse_point, end_of_fmt);
+            if (!fmt_specifier)
+                return report_error("Too many args for format string. ", params->data[i]);
+            type_info_t const *param_type_given = check_types(params->data[i]);
+            switch (*fmt_specifier) {
+            case 'c':
+            case 'd':
+                if (param_type_given->kind != TY_INT) {
+                    return report_error("Wrong arg type. Expected integer, got "
+                        SV_FMT ". ", params->data[i], SV_ARG(*param_type_given->name));
+                }
+                break;
+            case 's':
+                if (param_type_given->kind != TY_STRING) {
+                    return report_error("Wrong arg type. Expected string, got "
+                        SV_FMT ". ", params->data[i], SV_ARG(*param_type_given->name));
+                }
+                break;
+            }
+            fmt_parse_point = fmt_specifier + 1;
         }
     }
     else {

@@ -181,7 +181,10 @@ int main() {
     run_test("{ u8[] a; a.append(); }", PROG_CHECK, RV_ANY);
     run_test("{ u8[] a; a.foo(\"hello\"); }", PROG_CHECK, RV_ANY);
     run_test("{ missing().append(); }", PROG_CHECK, RV_ANY);
-    run_test("{ while(1) { foo(123); } }", PROG_CHECK, RV_ANY);
+    run_test("{ printf(1); }", PROG_CHECK, RV_ANY);
+    run_test("{ printf(\"%d\", 1, 2); }", PROG_CHECK, RV_ANY);
+    run_test("{ printf(\"%d\", \"foo\"); }", PROG_CHECK, RV_ANY);
+    run_test("{ printf(\"%s\", 1); }", PROG_CHECK, RV_ANY);
 
 
     // *****************
