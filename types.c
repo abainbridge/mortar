@@ -50,6 +50,13 @@ void types_init(void) {
     hashtab_put(&g_func_types, &SV("printf"), fi);
 
     fi = malloc(sizeof(type_info_func_t));
+    fi->params[0] = &g_type_string_literal;
+    fi->num_params = 1;
+    fi->return_type = &g_type_string;
+    fi->is_var_args = 0;
+    hashtab_put(&g_func_types, &SV("print"), fi);
+
+    fi = malloc(sizeof(type_info_func_t));
     fi->params[0] = &g_type_u8;
     fi->num_params = 1;
     fi->return_type = &g_type_void;

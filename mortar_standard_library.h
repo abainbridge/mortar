@@ -18,3 +18,5 @@ u64 msl_get_func_addr(strview_t const *mortar_name);
 
 // Only a max of 3 optional arguments is supported.
 unsigned msl_printf(strview_t *fmt, ...);
+
+unsigned msl_print(strview_t *msg);

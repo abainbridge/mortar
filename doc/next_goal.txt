@@ -35,7 +35,6 @@ void ConvertCStyleComments() {
 
 Todo:
 
-* Make type checking work better
 * Free darrays on stack frame exit
 * Slices
 * For loops

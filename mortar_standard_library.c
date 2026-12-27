@@ -14,6 +14,7 @@ static void init_func_addrs(void) {
     g_func_addrs = hashtab_create();
     strview_t sv;
     hashtab_put(&g_func_addrs, &SV("printf"), msl_printf);
+    hashtab_put(&g_func_addrs, &SV("print"), msl_print);
 };
 
 u64 msl_get_func_addr(strview_t const *mortar_name) {
@@ -72,4 +73,8 @@ unsigned msl_printf(strview_t *fmt, ...) {
 
     va_end(args);
     return written;
+}
+
+unsigned msl_print(strview_t *msg) {
+    return fwrite(msg->data, 1, msg->len, stdout);
 }

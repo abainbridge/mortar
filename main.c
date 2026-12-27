@@ -162,9 +162,9 @@ int main() {
     run_test("{ u8[] a; u64[] b; a.append(6); b.append(7); a[0] + b[0]; }", NONE, 13);
 
     // Strings
-    run_test("{ string[] a; a.append(\"foo\"); printf(a[0]); }", NONE, 3);
+    run_test("{ string[] a; a.append(\"foo\"); print(a[0]); }", NONE, 3);
     run_test("{ string s = \"Hello\"; s[0] = 80; s[2] = 90; s[1]; }", NONE, 'e');
-    run_test("{ string s = \"Hello\"; s = \"World\"; printf(s); s[1]; }", NONE, 'o');
+    run_test("{ string s = \"Hello\"; s = \"World\"; print(s); s[1]; }", NONE, 'o');
 
 
     // *****************
