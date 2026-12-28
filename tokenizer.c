@@ -191,23 +191,24 @@ bool tokenizer_next_token(void) {
 //     return false;
 // }
 
-char const *tokenizer_get_name_from_type(TokenType t) {
-    switch (t) {
-    case TOKEN_EOF: return "End of File";
-    case TOKEN_IDENTIFIER: return "Identifier";
-    case TOKEN_NUMBER: return "Number";
-    case TOKEN_STRING: return "String";
-    case TOKEN_COMPARISON: return "Comparison";
-    case TOKEN_SEMICOLON: return ";";
-    case TOKEN_ASSIGN: return "Assignment";
-    case TOKEN_PLUS: return "+";
-    case TOKEN_MINUS: return "-";
-    case TOKEN_MULTIPLY: return "*";
-    case TOKEN_DIVIDE: return "/";
-    case TOKEN_EXCLAMATION: return "!";
-    case TOKEN_LPAREN: return "(";
-    case TOKEN_RPAREN: return ")";
-    }
-
-    return "Unknown";
-}
+// char const *tokenizer_get_name_from_type(TokenType t) {
+//     switch (t) {
+//     case TOKEN_EOF: return "End of File";
+//     case TOKEN_IDENTIFIER: return "Identifier";
+//     case TOKEN_NUMBER: return "Number";
+//     case TOKEN_STRING: return "String";
+//     case TOKEN_COMPARISON: return "Comparison";
+//     case TOKEN_WHILE: return "While";
+//     case TOKEN_SEMICOLON: return ";";
+//     case TOKEN_ASSIGN: return "Assignment";
+//     case TOKEN_PLUS: return "+";
+//     case TOKEN_MINUS: return "-";
+//     case TOKEN_MULTIPLY: return "*";
+//     case TOKEN_DIVIDE: return "/";
+//     case TOKEN_EXCLAMATION: return "!";
+//     case TOKEN_LPAREN: return "(";
+//     case TOKEN_RPAREN: return ")";
+//     }
+// 
+//     return "Unknown";
+// }

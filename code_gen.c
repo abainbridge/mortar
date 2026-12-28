@@ -114,6 +114,10 @@ static void gen_function_call_member_expr(ast_node_t *fc) {
             asm_emit_mov_imm_64(g_assembler.param_regs[2], array_element_type->num_bytes);
 
             gen_func_call_helper((u64)darray_append);
+
+            // TODO: We just added a pointer-to-an-object to our darray. If that object
+            // goes out of scope and gets deleted, we'll have a pointer to freed memory.
+            // We need to clone the object and point to the clone.
         }
     }
 }
@@ -249,9 +253,6 @@ static void gen_function_call(ast_node_t *node) {
 
 static void gen_variable_declaration(ast_node_t *node) {
     unsigned num_bytes = node->var_decl.type_info->num_bytes;
-    unsigned alignment = 1;
-    if (node->var_decl.type_info->array_element_type)
-        alignment = sizeof(void *);
 // TODO: Store sframe_item_t in the node instead of type_info, then we can avoid this lookup.
     sframe_item_t *var = sframe_get_variable(&node->token.text);
     if (!node->var_decl.assignment || node->var_decl.type_info->array_element_type)

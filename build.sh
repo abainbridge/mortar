@@ -20,4 +20,4 @@ srcs="
     types.c
 "
 
-gcc $srcs -o tests -g
+gcc $srcs -o tests -g -Wall
