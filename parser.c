@@ -622,7 +622,7 @@ void parser_print_ast_node(ast_node_t *node, int indent_level) {
             break;
         }
     case NODE_STRING_LITERAL:
-        printf("STRING: " SV_FMT "\n", SV_ARG(node->token.text));
+        printf("STRING LITERAL: " SV_FMT "\n", SV_ARG(node->token.text));
         break;
     case NODE_FUNCTION_CALL:
         printf("FUNCTION_CALL:\n");
