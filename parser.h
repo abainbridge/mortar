@@ -25,6 +25,12 @@ typedef enum {
     NODE_MEMBER_EXPR
 } ast_node_type_t;
 
+typedef struct _ast_node_t ast_node_t;
+
+// Define ast_darray_t and string_t
+DARRAY_DEFINE(ast_darray, ast_node_t *)
+DARRAY_DEFINE(string, char)
+
 typedef struct _ast_node_t {
     ast_node_type_t node_type;
 

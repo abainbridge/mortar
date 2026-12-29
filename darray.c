@@ -42,31 +42,3 @@ void darray_free(darray_t* arr) {
     arr->data = NULL;
     arr->num_items = 0;
 }
-
-
-// *************************
-// ast_node_t typed wrappers
-// *************************
-
-void ast_darray_append(ast_darray_t *arr, ast_node_t *item) {
-    darray_append((darray_t *)arr, &item, sizeof(item));
-}
-
-void ast_darray_free(ast_darray_t* arr) {
-    darray_free((darray_t *)arr);
-}
-
-
-// *************************
-// string wrappers
-// *************************
-
-void string_set(string_t *s, char const *data, unsigned data_len) {
-    darray_set((darray_t *)s, data, data_len, sizeof(data[0]));
-}
-
-void string_append_multiple(string_t *s, char const *data, unsigned data_len) {
-    darray_append_multiple((darray_t *)s, data, data_len, sizeof(data[0]));
-}
-
-void string_free(string_t *s) { darray_free((darray_t *)s); }
