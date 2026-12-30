@@ -1,6 +1,7 @@
 #pragma once
 
 
+#include "common.h"
 #include "strview.h"
 
 
@@ -29,10 +30,10 @@ typedef enum {
 } TokenType;
 
 typedef struct {
-    TokenType tok_type;
     strview_t text;
-    int line;
-    int column;
+    u32 line;
+    u16 column;
+    u8 tok_type;
 } Token;
 
 
