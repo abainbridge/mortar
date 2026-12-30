@@ -531,6 +531,7 @@ static void free_ast(ast_node_t *node) {
         break;
     case NODE_MEMBER_EXPR:
         free_ast(node->member_expr.target);
+        string_free(&node->member_expr.fullname);
         break;
     default:
         printf("Don't know how to free node type %d\n", node->node_type);
