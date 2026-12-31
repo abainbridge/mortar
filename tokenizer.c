@@ -176,39 +176,3 @@ bool tokenizer_next_token(void) {
     current_token.text = strview_create(c - 1, 1); // For single-char tokens
     return true;
 }
-
-// bool tokenizer_consume(TokenType expected_type) {
-//     if (current_token.tok_type == expected_type) {
-//         return tokenizer_next_token();
-//     }
-// 
-//     char const *expected = tokenizer_get_name_from_type(expected_type);
-//     char const *got = tokenizer_get_name_from_type(current_token.tok_type);
-//     printf("Expected %s, but got %s ('%.*s') at line %d column %d\n",
-//         expected, got,
-//         (int)current_token.text.len, current_token.text.data,
-//         line, column);
-//     return false;
-// }
-
-// char const *tokenizer_get_name_from_type(TokenType t) {
-//     switch (t) {
-//     case TOKEN_EOF: return "End of File";
-//     case TOKEN_IDENTIFIER: return "Identifier";
-//     case TOKEN_NUMBER: return "Number";
-//     case TOKEN_STRING: return "String";
-//     case TOKEN_COMPARISON: return "Comparison";
-//     case TOKEN_WHILE: return "While";
-//     case TOKEN_SEMICOLON: return ";";
-//     case TOKEN_ASSIGN: return "Assignment";
-//     case TOKEN_PLUS: return "+";
-//     case TOKEN_MINUS: return "-";
-//     case TOKEN_MULTIPLY: return "*";
-//     case TOKEN_DIVIDE: return "/";
-//     case TOKEN_EXCLAMATION: return "!";
-//     case TOKEN_LPAREN: return "(";
-//     case TOKEN_RPAREN: return ")";
-//     }
-// 
-//     return "Unknown";
-// }

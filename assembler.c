@@ -315,25 +315,6 @@ void asm_emit_call_reg(asm_reg_t reg) {
         emit_bytes(c + 1, 2);
 }
 
-void asm_emit_ret(void) {
-    u8 c[] = { 0xc3 };
-    emit_bytes(c, 1);
-}
-
-void asm_emit_cmp_reg_stack_value(asm_reg_t reg, unsigned stack_offset) {
-    ASSERT((unsigned)reg <= REG_R11);
-    if (!fits_in_s8(stack_offset))
-        ABORT("Relative offset too big.");
-    u8 c[5] = {
-        reg >= REG_R8 ? 0x4c : 0x48, // REX.W with REX.R for an extended register
-        0x3b // CMP r64, r/m64
-    };
-    c[2] = 0x44 | ((reg & 7) << 3); // ModR/M byte: mod=01 (displacement), reg=reg, r/m=SIB
-    c[3] = 0x24; // SIB byte: scale=0, index=none, base=rsp
-    c[4] = stack_offset;
-    emit_bytes(c, 5);
-}
-
 void asm_emit_test_reg_is_zero(asm_reg_t reg) {
     ASSERT((unsigned)reg <= REG_R11);
     // We use "test reg, reg" rather than "cmp reg, 0" because it is 1 byte shorter.

@@ -59,11 +59,9 @@ void asm_emit_mem_load(asm_reg_t dst_reg, asm_reg_t src_reg, unsigned num_bytes)
 
 // Function calls
 void asm_emit_call_reg(asm_reg_t reg);
-void asm_emit_ret(void);
 
 // Comparisons
 void asm_emit_test_reg_is_zero(asm_reg_t reg);
-void asm_emit_cmp_reg_stack_value(asm_reg_t reg, unsigned stack_offset);
 // Sets RAX to 0 or 1 using flags from lhs - rhs, with unsigned ordering.
 void asm_emit_set(strview_t comparison);
 
