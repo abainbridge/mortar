@@ -3,8 +3,9 @@
 
 // This project's headers
 #include "common.h"
-#include "types.h"
+#include "darray.h"
 #include "strview.h"
+#include "types.h"
 
 
 enum { MAX_SFRAME_ITEMS = 100 };
@@ -55,4 +56,39 @@ sframe_item_t *sframe_get_variable(strview_t *name) {
 
 unsigned sframe_get_size(void) {
     return g_sframe.current_offset;
+}
+
+
+// ***********
+// Scope block
+// ***********
+
+ast_node_t *g_scope_blocks[SCOPE_BLOCKS_MAX_DEPTH];
+int g_num_scope_blocks;
+
+bool scope_block_add(ast_node_t *block_node) {
+    if (g_num_scope_blocks >= SCOPE_BLOCKS_MAX_DEPTH)
+        return false;
+    g_scope_blocks[g_num_scope_blocks] = block_node;
+    g_num_scope_blocks++;
+    return true;
+}
+
+void scope_block_remove(void) {
+    ASSERT(g_num_scope_blocks > 0);
+    g_num_scope_blocks--;
+}
+
+ast_node_t *scope_block_find_item(strview_t const *name) {
+//     ASSERT(g_num_scope_blocks > 0);
+//     for (int block_idx = g_num_scope_blocks - 1; block_idx >= 0; block_idx--) {
+//         ast_darray_t *sb = &g_scope_blocks[block_idx];
+//         for (int i = 0; i < sb->num_items; i++) {
+//             if (strview_cmp(&sb->data[i]->token.text, name)) {
+//                 return sb->data[i];
+//             }
+//         }
+//     }
+
+    return NULL;
 }

@@ -60,6 +60,7 @@ typedef struct _ast_node_t {
 
         struct {
             ast_darray_t statements; // Array stores pointers to ast_node_ts
+            ast_darray_t var_decls;
         } block;
 
         struct {

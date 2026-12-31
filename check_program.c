@@ -8,6 +8,9 @@
 #include <stdarg.h>
 
 
+type_info_t const *check_types(ast_node_t *node);
+
+
 static void *report_error(char const *msg, ast_node_t const *bad_node, ...) {
     Token const *bad_token = &bad_node->token;
 
@@ -124,6 +127,7 @@ type_info_t const *check_types(ast_node_t *node) {
     case NODE_NUMBER:
         return &g_type_integer_literal;
     case NODE_IDENTIFIER:
+    // TODO: should be scope_block_get_variable()
         return sframe_get_variable(&node->token.text)->type_info;
     case NODE_STRING_LITERAL:
         return &g_type_string_literal;
@@ -154,16 +158,21 @@ type_info_t const *check_types(ast_node_t *node) {
             return report_error("Incompatible type for unary operator ", node);
         return right_type;
     case NODE_BLOCK: {
-            for (unsigned i = 0; i < node->block.statements.num_items; i++) {
-                if (!check_types(node->block.statements.data[i])) {
-                    return NULL;
-                }
+        if (!scope_block_add(node))
+            return report_error("Too many nested scope blocks. ", node);
+        for (unsigned i = 0; i < node->block.statements.num_items; i++) {
+            if (!check_types(node->block.statements.data[i])) {
+                return NULL;
             }
-            return &g_type_void;
         }
+        scope_block_remove();
+        return &g_type_void;
+    }
     case NODE_FUNCTION_CALL:
         return check_function(node);
-    case NODE_VARIABLE_DECLARATION:
+    case NODE_VARIABLE_DECLARATION: {
+        ast_node_t *scope_node = g_scope_blocks[g_num_scope_blocks - 1];
+        ast_darray_append(&scope_node->block.var_decls, node);
         if (node->var_decl.assignment) {
             right_type = check_types(node->var_decl.assignment);
             if (!right_type) return NULL;
@@ -171,6 +180,7 @@ type_info_t const *check_types(ast_node_t *node) {
                 return report_error("Incompatible initialization type ", node);
         }
         return &g_type_void;
+    }
     case NODE_WHILE:
         if (!check_types(node->while_loop.condition_expr)) return NULL;
         return check_types(node->while_loop.block);
@@ -190,4 +200,9 @@ type_info_t const *check_types(ast_node_t *node) {
         printf("check_types unknown node type %d\n", node->node_type);
         ASSERT(0);
     }
+}
+
+bool check_program(ast_node_t *ast) {
+    g_num_scope_blocks = 0;
+    return !!check_types(ast);
 }

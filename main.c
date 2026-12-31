@@ -10,7 +10,7 @@
 #include <stdio.h>
 
 
-enum { RV_ANY = 519015369 };
+enum { RV_ANY = 519015369 }; // Random number not returned by any test code.
 
 
 typedef enum {
@@ -57,7 +57,7 @@ static void run_test(char const *source_code, fail_type_t expected_failure,
     printf("\n### Abstract Syntax Tree\n");
     parser_print_ast_node(ast, 0);
 
-    if (!check_types(ast)) {
+    if (!check_program(ast)) {
         failure = PROG_CHECK;
         goto end;
     }
