@@ -126,9 +126,12 @@ type_info_t const *check_types(ast_node_t *node) {
     switch (node->node_type) {
     case NODE_NUMBER:
         return &g_type_integer_literal;
-    case NODE_IDENTIFIER:
-    // TODO: should be scope_block_get_variable()
-        return sframe_get_variable(&node->token.text)->type_info;
+    case NODE_IDENTIFIER: {
+        ast_node_t *var_decl_node = scope_block_find_var_decl(&node->token.text);
+        if (!var_decl_node)
+            return report_error("Unknown identifier ", node);
+        return var_decl_node->var_decl.type_info;
+    }
     case NODE_STRING_LITERAL:
         return &g_type_string_literal;
     case NODE_ASSIGNMENT:
@@ -171,6 +174,8 @@ type_info_t const *check_types(ast_node_t *node) {
     case NODE_FUNCTION_CALL:
         return check_function(node);
     case NODE_VARIABLE_DECLARATION: {
+        if (scope_block_find_var_decl(&node->token.text))
+            return report_error("Duplicate declaration of variable ", node);
         ast_node_t *scope_node = g_scope_blocks[g_num_scope_blocks - 1];
         ast_darray_append(&scope_node->block.var_decls, node);
         if (node->var_decl.assignment) {

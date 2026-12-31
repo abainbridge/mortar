@@ -3,7 +3,6 @@
 
 // This project's headers
 #include "common.h"
-#include "stack_frame.h"
 #include "tokenizer.h"
 #include "types.h"
 
@@ -286,20 +285,6 @@ error:
 
 static ast_node_t *parse_assignment(ast_node_t *left) {
     ast_node_t *right = NULL;
-    if (left->node_type == NODE_IDENTIFIER) {
-        if (!sframe_get_variable(&left->token.text)) {
-            report_error("Unknown identifier ", &left->token);
-            goto error;
-        }
-    }
-    else if (left->node_type == NODE_ARRAY_SUBSCRIPT) {
-        if (!sframe_get_variable(&left->array_subscript.target->token.text)) {
-            report_error("Unknown array ", &left->token);
-            goto error;
-        }
-    }
-    else
-        return report_error("LHS of assignment must be a variable or array subscript.", &left->token);
 
     ASSERT(current_token.tok_type == TOKEN_ASSIGN);
     Token assign_token = current_token;
@@ -350,14 +335,8 @@ static ast_node_t *parse_variable_declaration(type_info_t const *obj_type) {
     if (current_token.tok_type != TOKEN_IDENTIFIER)
         return report_error("Expected variable name. Got ", &current_token);
 
-    if (sframe_get_variable(&current_token.text))
-        return report_error("Duplicate declaration of variable ", &current_token);
-
     node = create_ast_node(NODE_VARIABLE_DECLARATION, &current_token);
     node->var_decl.type_info = declaration_type;
-
-    // Store the variable and type
-    sframe_add_variable(&node->token.text, node->var_decl.type_info);
 
     if (!tokenizer_next_token())
         goto error;
@@ -547,7 +526,6 @@ static void free_ast(ast_node_t *node) {
 // ***************************************************************************
 
 ast_node_t *parser_parse(char const *source_code) {
-    sframe_init();
     types_init();
     tokenizer_init(source_code);
     return parse_block();

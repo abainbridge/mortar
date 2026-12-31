@@ -171,7 +171,9 @@ int main() {
     // Semantic analysis
     // *****************
 
-    run_test("{ a = 1; }", PARSE, RV_ANY);
+    run_test("{ { u8 a; } a; }", PROG_CHECK, RV_ANY);
+    run_test("{ a = 1; }", PROG_CHECK, RV_ANY);
+    run_test("{ u8 a; u8 a; }", PROG_CHECK, RV_ANY);
     run_test("{ 1 + \"hello\"; }", PROG_CHECK, RV_ANY);
     run_test("{ string a = 1; }", PROG_CHECK, RV_ANY);
     run_test("{ printff(\"a\"); }", PROG_CHECK, RV_ANY);

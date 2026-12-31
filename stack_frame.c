@@ -79,16 +79,16 @@ void scope_block_remove(void) {
     g_num_scope_blocks--;
 }
 
-ast_node_t *scope_block_find_item(strview_t const *name) {
-//     ASSERT(g_num_scope_blocks > 0);
-//     for (int block_idx = g_num_scope_blocks - 1; block_idx >= 0; block_idx--) {
-//         ast_darray_t *sb = &g_scope_blocks[block_idx];
-//         for (int i = 0; i < sb->num_items; i++) {
-//             if (strview_cmp(&sb->data[i]->token.text, name)) {
-//                 return sb->data[i];
-//             }
-//         }
-//     }
+ast_node_t *scope_block_find_var_decl(strview_t const *name) {
+    ASSERT(g_num_scope_blocks > 0);
+    for (int block_idx = g_num_scope_blocks - 1; block_idx >= 0; block_idx--) {
+        ast_darray_t *sb = &g_scope_blocks[block_idx]->block.var_decls;
+        for (int i = 0; i < sb->num_items; i++) {
+            if (strview_cmp(&sb->data[i]->token.text, name)) {
+                return sb->data[i];
+            }
+        }
+    }
 
     return NULL;
 }

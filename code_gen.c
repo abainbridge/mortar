@@ -253,10 +253,10 @@ static void gen_function_call(ast_node_t *node) {
 
 static void gen_variable_declaration(ast_node_t *node) {
     unsigned num_bytes = node->var_decl.type_info->num_bytes;
-// TODO: Store sframe_item_t in the node instead of type_info, then we can avoid this lookup.
-    sframe_item_t *var = sframe_get_variable(&node->token.text);
+
+    unsigned offset = sframe_add_variable(&node->token.text, node->var_decl.type_info);
     if (!node->var_decl.assignment || node->var_decl.type_info->array_element_type)
-        asm_emit_zero_stack_range(var->offset, num_bytes);
+        asm_emit_zero_stack_range(offset, num_bytes);
     if (node->var_decl.assignment) {
         gen_node(node->var_decl.assignment);
     }
@@ -363,6 +363,7 @@ static void gen_node(ast_node_t *node) {
 
 void code_gen(ast_node_t *ast) {
     asm_init();
+    sframe_init();
 
     // First output the bounds check failure thunk. The bounds check failure 
     // handling routine is implemented in runner_asm.asm. As a result, it is

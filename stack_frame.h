@@ -1,18 +1,18 @@
-// This module records info about variables in a stack frame.
-// TODO: support more than one stack frame!
-
 #pragma once
 
 #include "parser.h"
 #include <stdbool.h>
 
 
+// Stack frame
+//
+// Only used at code gen time.
+
 typedef struct {
     strview_t *name;              // \ These two point
     type_info_t const *type_info; // / into an AST node
     unsigned offset;
 } sframe_item_t;
-
 
 void sframe_init(void);
 unsigned sframe_add_variable(strview_t *name, type_info_t const *type);
@@ -41,4 +41,4 @@ extern int g_num_scope_blocks;
 
 bool scope_block_add(ast_node_t *block_node);
 void scope_block_remove(void);
-ast_node_t *scope_block_find_item(strview_t const *name);
+ast_node_t *scope_block_find_var_decl(strview_t const *name);
