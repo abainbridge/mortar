@@ -22,6 +22,7 @@ typedef struct {
 } darray_t;
 
 void darray_set(darray_t *arr, void const *items, unsigned num_items, unsigned item_num_bytes);
+darray_t darray_duplicate(darray_t *arr, unsigned item_num_bytes);
 void darray_append(darray_t *arr, void const *item, unsigned item_num_bytes);
 void darray_append_multiple(darray_t *arr, void const *items, unsigned num_items, unsigned item_num_bytes);
 void darray_free(darray_t *arr);
@@ -32,25 +33,27 @@ void darray_free(darray_t *arr);
 // wrapper functions prefixed with int_array_.
 // The wrappers rely on matching darray_t's layout and on -fno-strict-aliasing
 // in GCC builds.
-#define DARRAY_DEFINE(name, element_type) \
-    typedef element_type name##_element_t; \
+#define DARRAY_DEFINE(name, T) \
+    typedef T name##_item_t; \
     typedef struct { \
-        name##_element_t *data; \
+        name##_item_t *data; \
         unsigned num_items; \
     } name##_t; \
     \
-    INLINE void name##_set(name##_t *arr, name##_element_t const *items, unsigned num_items) { \
+    INLINE void name##_set(name##_t *arr, name##_item_t const *items, unsigned num_items) { \
         darray_set((darray_t *)arr, items, num_items, sizeof(*items)); \
     } \
-    \
-    INLINE void name##_append_multiple(name##_t *arr, name##_element_t const *items, unsigned num_items) { \
+    INLINE name##_t name##_duplicate(name##_t *arr) { \
+        darray_t copy = darray_duplicate((darray_t *)arr, sizeof(*arr->data)); \
+        name##_t result = { (name##_item_t *)copy.data, copy.num_items }; \
+        return result; \
+    } \
+    INLINE void name##_append_multiple(name##_t *arr, name##_item_t const *items, unsigned num_items) { \
         darray_append_multiple((darray_t *)arr, items, num_items, sizeof(*items)); \
     } \
-    \
-    INLINE void name##_append(name##_t *arr, name##_element_t item) { \
+    INLINE void name##_append(name##_t *arr, name##_item_t item) { \
         darray_append((darray_t *)arr, &item, sizeof(item)); \
     } \
-    \
     INLINE void name##_free(name##_t *arr) { \
         darray_free((darray_t *)arr); \
     }

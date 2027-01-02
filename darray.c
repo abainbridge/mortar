@@ -24,6 +24,13 @@ void darray_set(darray_t *arr, void const *items, unsigned num_items, unsigned i
     arr->num_items = num_items;
 }
 
+darray_t darray_duplicate(darray_t *arr, unsigned item_num_bytes) {
+    darray_t rv = { 0 };
+    if (arr->num_items > 0)
+        darray_append_multiple(&rv, arr->data, arr->num_items, item_num_bytes);
+    return rv;
+}
+
 void darray_append(darray_t *arr, void const *item, unsigned item_num_bytes) {
     darray_append_multiple(arr, item, 1, item_num_bytes);
 }
