@@ -149,8 +149,9 @@ static void gen_assignment(ast_node_t *node) {
             // field is the pointer we need to load.
             asm_emit_mem_load(g_assembler.param_regs[1], REG_RAX, sizeof(void*));
 
-            // Param 2: unsigned num_items
-            asm_emit_mov_imm_64(g_assembler.param_regs[2], 5);
+            // Param 2: unsigned num_items - from the second field of strview_t
+            asm_emit_load_from_base_plus_offset(g_assembler.param_regs[2], REG_RAX,
+                offsetof(darray_t, num_items), sizeof(unsigned));
 
             // Param 3: unsigned item_num_bytes
             asm_emit_mov_imm_64(g_assembler.param_regs[3], l_var->type_info->array_element_type->num_bytes);

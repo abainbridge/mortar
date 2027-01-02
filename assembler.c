@@ -278,11 +278,17 @@ void asm_emit_indexed_store(asm_reg_t src_reg, asm_reg_t base_reg, asm_reg_t idx
 }
 
 void asm_emit_mem_load(asm_reg_t dst_reg, asm_reg_t src_reg, unsigned num_bytes) {
+    asm_emit_load_from_base_plus_offset(dst_reg, src_reg, 0, num_bytes);
+}
+
+void asm_emit_load_from_base_plus_offset(asm_reg_t dst_reg, asm_reg_t src_reg, unsigned offset, unsigned num_bytes) {
     ASSERT((unsigned)dst_reg <= REG_R11);
     ASSERT((unsigned)src_reg <= REG_R11);
     ASSERT(num_bytes == 1 || num_bytes == 4 || num_bytes == 8);
+    if (!fits_in_s32(offset))
+        ABORT("Memory offset too big.");
 
-    u8 c[5];
+    u8 c[9];
     u8 rex = num_bytes == 8 ? 0x48 : 0x40;
     if (dst_reg >= REG_R8)
         rex |= 0x04; // REX.R extends the destination register.
@@ -296,13 +302,20 @@ void asm_emit_mem_load(asm_reg_t dst_reg, asm_reg_t src_reg, unsigned num_bytes)
         c[size++] = 0x0f; // MOVZX into a 32-bit register zero-extends the byte.
     c[size++] = num_bytes == 1 ? 0xb6 : 0x8b;
 
-    // RBP needs a zero disp8 because mod=00 with r/m=101 means RIP-relative.
-    u8 mod = src_reg == REG_RBP ? 0x40 : 0x00;
+    u8 mod = 0;
+    // RBP needs a displacement because mod=00 with r/m=101 means RIP-relative.
+    if (offset != 0 || src_reg == REG_RBP)
+        mod = fits_in_s8(offset) ? 0x40 : 0x80;
     c[size++] = mod | ((dst_reg & 7) << 3) | (src_reg & 7);
     if (src_reg == REG_RSP)
         c[size++] = 0x24; // SIB with RSP as the base and no index.
-    if (src_reg == REG_RBP)
-        c[size++] = 0;
+    if (mod == 0x40) {
+        c[size++] = (u8)offset;
+    } else if (mod == 0x80) {
+        u32 disp32 = (u32)offset;
+        memcpy(c + size, &disp32, sizeof(disp32));
+        size += sizeof(disp32);
+    }
     emit_bytes(c, size);
 }
 
