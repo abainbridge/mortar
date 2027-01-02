@@ -100,14 +100,12 @@ void asm_emit_func_exit(void) {
 }
 
 void asm_emit_stack_alloc(u8 num_bytes) {
-    // Emit sub rsp, num_bytes
-    u8 c[] = { 0x48, 0x83, 0xec, num_bytes };
+    u8 c[] = { 0x48, 0x83, 0xec, num_bytes }; // SUB RSP, imm8
     emit_bytes(c, 4);
 }
 
 void asm_emit_stack_dealloc(u8 num_bytes) {
-    // Emit add rsp, 0x20
-    u8 c[] = { 0x48, 0x83, 0xc4, num_bytes };
+    u8 c[] = { 0x48, 0x83, 0xc4, num_bytes }; // ADD RSP, imm8
     emit_bytes(c, 4);
 }
 
@@ -130,37 +128,6 @@ void asm_emit_mov_reg_to_stack(asm_reg_t src_reg, unsigned stack_offset, unsigne
     } else { // num_bytes == 1
         u8 rex = is_ext ? 0x44 : 0x40; // REX.W=0, REX.R=is_ext (enables SPL/BPL/SIL/DIL)
         emit_bytes((u8[]){ rex, 0x88, modrm, disp8 }, 4);
-    }
-}
-
-void asm_emit_mov_stack_to_reg(asm_reg_t dst_reg, unsigned stack_offset, unsigned num_bytes) {
-    ASSERT((unsigned)dst_reg <= REG_R11);
-    i64 relative_addr = -(i64)stack_offset - (i64)num_bytes;
-    if (!fits_in_s8(relative_addr))
-        ABORT("Only 8-bit stack offsets are supported.");
-
-    u8 modrm = 0x45 | ((dst_reg & 7) << 3);
-    switch (num_bytes) {
-    case 8:
-        // eg mov rax, qword ptr [rbp + relative_addr]
-        emit_bytes((u8[]){ dst_reg >= REG_R8 ? 0x4c : 0x48, 0x8b, modrm, (i8)relative_addr }, 4);
-        break;
-    case 4:
-        // A 32-bit MOV also clears the upper half of the destination.
-        if (dst_reg >= REG_R8)
-            emit_bytes((u8[]){ 0x44, 0x8b, modrm, (i8)relative_addr }, 4);
-        else
-            emit_bytes((u8[]){ 0x8b, modrm, (i8)relative_addr }, 3);
-        break;
-    case 1:
-        // eg movzx eax, byte ptr [rbp + relative_addr]
-        if (dst_reg >= REG_R8)
-            emit_bytes((u8[]){ 0x44, 0x0f, 0xb6, modrm, (i8)relative_addr }, 5);
-        else
-            emit_bytes((u8[]){ 0x0f, 0xb6, modrm, (i8)relative_addr }, 4);
-        break;
-    default:
-        ABORT("Unsupported reg width.");
     }
 }
 
@@ -277,22 +244,16 @@ void asm_emit_indexed_store(asm_reg_t src_reg, asm_reg_t base_reg, asm_reg_t idx
     emit_indexed_mov(src_reg, base_reg, idx_reg, num_bytes, false);
 }
 
-void asm_emit_mem_load(asm_reg_t dst_reg, asm_reg_t src_reg, unsigned num_bytes) {
-    asm_emit_load_from_base_plus_offset(dst_reg, src_reg, 0, num_bytes);
-}
-
-void asm_emit_load_from_base_plus_offset(asm_reg_t dst_reg, asm_reg_t src_reg, unsigned offset, unsigned num_bytes) {
+void asm_emit_load_from_base_plus_offset(asm_reg_t dst_reg, asm_reg_t base_reg, int offset, unsigned num_bytes) {
     ASSERT((unsigned)dst_reg <= REG_R11);
-    ASSERT((unsigned)src_reg <= REG_R11);
+    ASSERT((unsigned)base_reg <= REG_R11);
     ASSERT(num_bytes == 1 || num_bytes == 4 || num_bytes == 8);
-    if (!fits_in_s32(offset))
-        ABORT("Memory offset too big.");
 
     u8 c[9];
     u8 rex = num_bytes == 8 ? 0x48 : 0x40;
     if (dst_reg >= REG_R8)
         rex |= 0x04; // REX.R extends the destination register.
-    if (src_reg >= REG_R8)
+    if (base_reg >= REG_R8)
         rex |= 0x01; // REX.B extends the base register.
 
     unsigned size = 0;
@@ -304,15 +265,15 @@ void asm_emit_load_from_base_plus_offset(asm_reg_t dst_reg, asm_reg_t src_reg, u
 
     u8 mod = 0;
     // RBP needs a displacement because mod=00 with r/m=101 means RIP-relative.
-    if (offset != 0 || src_reg == REG_RBP)
+    if (offset != 0 || base_reg == REG_RBP)
         mod = fits_in_s8(offset) ? 0x40 : 0x80;
-    c[size++] = mod | ((dst_reg & 7) << 3) | (src_reg & 7);
-    if (src_reg == REG_RSP)
+    c[size++] = mod | ((dst_reg & 7) << 3) | (base_reg & 7);
+    if (base_reg == REG_RSP)
         c[size++] = 0x24; // SIB with RSP as the base and no index.
     if (mod == 0x40) {
         c[size++] = (u8)offset;
     } else if (mod == 0x80) {
-        u32 disp32 = (u32)offset;
+        int32_t disp32 = (int32_t)offset;
         memcpy(c + size, &disp32, sizeof(disp32));
         size += sizeof(disp32);
     }
@@ -367,51 +328,31 @@ void asm_emit_set(strview_t comparison) {
     ABORT("Unsupported comparison operation.");
 }
 
-void asm_emit_jmp_imm(unsigned target_offset) {
-    int32_t rel_offset32; // VS2013 needs this to be here.
-    i64 rel_offset = (i64)target_offset - (i64)g_assembler.binary_size - 5;
+static int32_t jump_displacement(unsigned jump_offset, unsigned length, unsigned target_offset) {
+    i64 rel_offset = (i64)target_offset - jump_offset - length;
     if (!fits_in_s32(rel_offset))
         ABORT("Relative offset too big.");
-
-    rel_offset32 = (int32_t)rel_offset;
-    u8 c[] = { 0xe9 };
-    emit_bytes(c, 1);
-    emit_bytes(&rel_offset32, 4);
+    return (int32_t)rel_offset;
 }
 
-void asm_emit_je(unsigned target_offset) {
-    int32_t rel_offset32; // VS2013 needs this to be here.
-    i64 rel_offset = (i64)target_offset - (i64)g_assembler.binary_size - 6;
-    if (!fits_in_s32(rel_offset))
-        ABORT("Relative offset too big.");
+void asm_emit_jump(asm_jump_condition_t condition, unsigned target_offset) {
+    static const u8 opcodes[] = {
+        0xe9, // ASM_JUMP_ALWAYS
+        0x84, // ASM_JUMP_EQUAL
+        0x83, // ASM_JUMP_ABOVE_OR_EQUAL
+    };
+    ASSERT((unsigned)condition < ARRAY_LEN(opcodes));
 
-    rel_offset32 = (int32_t)rel_offset;
-    u8 c[] = { 0x0f, 0x84 };
-    emit_bytes(c, 2);
-    emit_bytes(&rel_offset32, 4);
+    u8 c[] = { 0x0f, opcodes[condition] };
+    unsigned opcode_size = condition == ASM_JUMP_ALWAYS ? 1 : 2;
+    int32_t rel_offset = jump_displacement(g_assembler.binary_size, opcode_size + sizeof(rel_offset), target_offset);
+    emit_bytes(c + sizeof(c) - opcode_size, opcode_size);
+    emit_bytes(&rel_offset, sizeof(rel_offset));
 }
 
 void asm_patch_je(unsigned offset_to_patch, unsigned target_offset) {
-    int32_t rel_offset32; // VS2013 needs this to be here.
-    i64 rel_offset = (i64)target_offset - (i64)offset_to_patch - 6;
-    u8 *c = g_assembler.all_the_code + offset_to_patch;
-    if (!fits_in_s32(rel_offset))
-        ABORT("Relative offset too big.");
-
-    rel_offset32 = (int32_t)rel_offset;
-    memcpy(&c[2], &rel_offset32, 4);
-}
-
-void asm_emit_jae_imm(unsigned target_offset) {
-    int32_t rel_offset32; // VS2013 needs this to be here.
-    i64 rel_offset = (i64)target_offset - (i64)g_assembler.binary_size - 6;
-    if (!fits_in_s32(rel_offset))
-        ABORT("Relative offset too big.");
-
-    rel_offset32 = (int32_t)rel_offset;
-    u8 c[] = { 0x0f, 0x83 };
-    emit_bytes(c, 2);
-    emit_bytes(&rel_offset32, 4);
+    int32_t rel_offset = jump_displacement(offset_to_patch, 6, target_offset);
+    memcpy(g_assembler.all_the_code + offset_to_patch + 2, &rel_offset, sizeof(rel_offset));
 }
 
 void asm_emit_jmp_rax(void) {

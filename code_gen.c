@@ -147,7 +147,7 @@ static void gen_assignment(ast_node_t *node) {
 
             // Param 1: void *items. RAX is a pointer to a strview_t. The first
             // field is the pointer we need to load.
-            asm_emit_mem_load(g_assembler.param_regs[1], REG_RAX, sizeof(void*));
+            asm_emit_load_from_base_plus_offset(g_assembler.param_regs[1], REG_RAX, 0, sizeof(void*));
 
             // Param 2: unsigned num_items - from the second field of strview_t
             asm_emit_load_from_base_plus_offset(g_assembler.param_regs[2], REG_RAX,
@@ -197,10 +197,11 @@ static void gen_binary_op(ast_node_t *node) {
 // This function is only used to read from an identifier.
 static void gen_identifier(ast_node_t *node) {
     sframe_item_t *var = sframe_get_variable(&node->token.text);
+    int displacement = -(int)var->offset - (int)var->type_info->num_bytes;
     if (var->type_info->array_element_type)
-        asm_emit_lea(REG_RAX, REG_RBP, -(i64)var->offset - var->type_info->num_bytes);
+        asm_emit_lea(REG_RAX, REG_RBP, displacement);
     else
-        asm_emit_mov_stack_to_reg(REG_RAX, var->offset, var->type_info->num_bytes);
+        asm_emit_load_from_base_plus_offset(REG_RAX, REG_RBP, displacement, var->type_info->num_bytes);
 }
 
 static void gen_compare(ast_node_t *node) {
@@ -272,11 +273,11 @@ static void gen_while_loop(ast_node_t *node) {
     asm_emit_test_reg_is_zero(REG_RAX);
 
     unsigned jeq_end_offset = g_assembler.binary_size;
-    asm_emit_je(0);
+    asm_emit_jump(ASM_JUMP_EQUAL, 0);
 
     gen_block(node->while_loop.block);
 
-    asm_emit_jmp_imm(start_of_condition);
+    asm_emit_jump(ASM_JUMP_ALWAYS, start_of_condition);
 
     asm_patch_je(jeq_end_offset, g_assembler.binary_size);
 }
@@ -287,19 +288,19 @@ static type_info_t const *gen_get_array_subscript_addr(ast_node_t *node) {
     ASSERT(target->node_type == NODE_IDENTIFIER);
     sframe_item_t *var = sframe_get_variable(&target->token.text);
     ASSERT(var->type_info->array_element_type);
-    unsigned array_end_offset = var->offset + var->type_info->num_bytes;
+    int array_displacement = -(int)var->offset - (int)var->type_info->num_bytes;
 
     gen_node(node->array_subscript.index_expr);
     asm_emit_mov_reg_reg(REG_R11, REG_RAX);
 
     // Read the count from its frame slot so expression pushes cannot move it.
-    unsigned count_offset = array_end_offset - offsetof(darray_t, num_items) - sizeof(unsigned);
-    asm_emit_mov_stack_to_reg(REG_R10, count_offset, sizeof(unsigned));
+    int count_displacement = array_displacement + (int)offsetof(darray_t, num_items);
+    asm_emit_load_from_base_plus_offset(REG_R10, REG_RBP, count_displacement, sizeof(unsigned));
     // Use RAX for the subtraction and keep the original index in R11.
     asm_emit_arithmetic(REG_RAX, REG_R10, TOKEN_MINUS);
-    asm_emit_jae_imm(g_assembler.out_of_bounds_thunk_offset);
+    asm_emit_jump(ASM_JUMP_ABOVE_OR_EQUAL, g_assembler.out_of_bounds_thunk_offset);
 
-    asm_emit_mov_stack_to_reg(REG_R10, array_end_offset - sizeof(void *), sizeof(void *));
+    asm_emit_load_from_base_plus_offset(REG_R10, REG_RBP, array_displacement, sizeof(void *));
 
     return var->type_info->array_element_type;
 }
